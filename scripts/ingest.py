@@ -127,7 +127,7 @@ def main() -> None:
         from langchain_google_genai import GoogleGenerativeAIEmbeddings
     except ImportError as exc:
         raise RuntimeError(
-            "Dependensi indexing belum lengkap. Jalankan: pip install -r requirements.txt"
+            "Dependensi indexing belum lengkap. Jalankan: pip install -r requirements-chroma.txt"
         ) from exc
 
     raw_docs = load_raw_documents(RAW_DATA_DIR)

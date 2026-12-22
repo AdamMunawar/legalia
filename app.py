@@ -7,10 +7,11 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from src.config import (
     DISCLAIMER,
-    GEMINI_API_KEY,
-    LLM_MODEL,
     OFFICIAL_LINKS,
-    SERPAPI_API_KEY,
+    get_gemini_api_key,
+    get_llm_model,
+    get_retriever_top_k,
+    get_serpapi_api_key,
 )
 from src.document_utils import (
     build_docx_bytes,
@@ -23,13 +24,15 @@ from src.rag import (
     LexicalIndex,
     generate_response,
     get_active_backend,
+    get_bundle_signature,
     get_corpus_signatures,
+    load_bundle_chunks,
     load_corpus_chunks,
     load_corpus_manifest,
 )
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_resource(show_spinner="Menyiapkan basis pengetahuan hukum lokal...")
 def get_cached_lexical_index(signatures: tuple[tuple[str, int, int], ...]) -> LexicalIndex | None:
     """Memuat dan mengindeks korpus JSONL lokal sekali per perubahan file."""
     if not signatures:
@@ -38,7 +41,16 @@ def get_cached_lexical_index(signatures: tuple[tuple[str, int, int], ...]) -> Le
     return LexicalIndex(chunks)
 
 
-def show_sources(sources: list[dict]) -> None:
+@st.cache_resource(show_spinner="Menyiapkan basis pengetahuan hukum LEGALIA...")
+def get_cached_bundle_index(signature: tuple[tuple[str, int, int], ...]) -> LexicalIndex | None:
+    """Memuat dan mengindeks bundel korpus terkompresi (hemat RAM untuk Streamlit Cloud)."""
+    if not signature:
+        return None
+    chunks, meta_table = load_bundle_chunks()
+    return LexicalIndex(chunks, meta_table=meta_table)
+
+
+def show_sources(sources: list[dict], msg_idx: int) -> None:
     """Menampilkan daftar sumber yang diberikan kepada model sebagai konteks."""
     with st.expander("Referensi Sumber (RAG & Dokumen)"):
         st.caption(
@@ -51,7 +63,7 @@ def show_sources(sources: list[dict]) -> None:
             if src.get("kind"):
                 st.caption(src["kind"])
             if src.get("url"):
-                st.link_button("Buka sumber", src["url"], key=f"link_{id(src)}_{idx}")
+                st.link_button("Buka sumber", src["url"], key=f"link_{msg_idx}_{idx}")
             if src.get("text"):
                 st.text(src["text"])
 
@@ -103,8 +115,14 @@ def main() -> None:
     st.session_state.setdefault("documents", {})
     st.session_state.setdefault("upload_version", 0)
 
+    env_gemini_key = get_gemini_api_key()
+    env_serpapi_key = get_serpapi_api_key()
+    default_model = get_llm_model()
+    top_k = get_retriever_top_k()
+
     active_items, pending_items = load_corpus_manifest()
-    signatures = get_corpus_signatures(active_items)
+    local_signatures = get_corpus_signatures(active_items)
+    bundle_signature = get_bundle_signature()
     backend = get_active_backend()
 
     with st.sidebar:
@@ -114,8 +132,8 @@ def main() -> None:
             "Lokasi / yurisdiksi",
             placeholder="Contoh: Kota Bandung, Jawa Barat",
         )
-        model_name = st.text_input("Model Gemini", value=LLM_MODEL)
-        api_key = GEMINI_API_KEY or st.text_input("Gemini API key", type="password")
+        model_name = st.text_input("Model Gemini", value=default_model)
+        api_key = env_gemini_key or st.text_input("Gemini API key", type="password")
 
         web_search = st.checkbox(
             "Cari sumber resmi di web (.go.id)",
@@ -147,7 +165,7 @@ def main() -> None:
             accept_multiple_files=True,
             key=f"uploads_{st.session_state['upload_version']}",
         )
-        if st.button("Tambahkan dokumen", use_container_width=True):
+        if st.button("Tambahkan dokumen", width="stretch"):
             for uploaded in uploads or []:
                 try:
                     pages = extract_document_pages(uploaded.name, uploaded.read())
@@ -160,20 +178,20 @@ def main() -> None:
         if st.session_state["documents"]:
             for name, doc_chunks in st.session_state["documents"].items():
                 st.caption(f"• {name} ({len(doc_chunks)} potongan)")
-            if st.button("Hapus dokumen unggahan", use_container_width=True):
+            if st.button("Hapus dokumen unggahan", width="stretch"):
                 st.session_state["documents"] = {}
                 st.session_state["upload_version"] += 1
                 st.rerun()
 
         st.divider()
-        if st.button("Reset Percakapan", use_container_width=True):
+        if st.button("Reset Percakapan", width="stretch"):
             st.session_state["chat_history"] = []
             st.session_state["message_sources"] = []
             st.rerun()
 
         st.caption("Direktori resmi untuk penelusuran lanjutan")
         for title, url in OFFICIAL_LINKS:
-            st.link_button(title, url, use_container_width=True)
+            st.link_button(title, url, width="stretch")
 
     # Status basis pengetahuan aktif
     corpus_index: LexicalIndex | None = None
@@ -181,27 +199,41 @@ def main() -> None:
         st.caption("Basis pengetahuan aktif: **ChromaDB (Vector RAG)**.")
     elif backend == "lexical_corpus":
         try:
-            corpus_index = get_cached_lexical_index(signatures)
+            corpus_index = get_cached_lexical_index(local_signatures)
             chunk_total = corpus_index.doc_count if corpus_index else 0
             st.caption(
                 f"Basis pengetahuan aktif: **Korpus hukum lokal (TF-IDF)** — "
-                f"{len(signatures)} dokumen aktif ({chunk_total:,} potongan teks)."
+                f"{len(local_signatures)} dokumen aktif ({chunk_total:,} potongan teks)."
             )
         except Exception:
             st.warning("Indeks korpus lokal gagal dimuat. Periksa corpus/processed dan manifest.")
+    elif backend == "bundle_corpus":
+        try:
+            corpus_index = get_cached_bundle_index(bundle_signature)
+            chunk_total = corpus_index.doc_count if corpus_index else 0
+            st.caption(
+                f"Basis pengetahuan aktif: **Korpus hukum LEGALIA (TF-IDF)** — "
+                f"{len(active_items)} dokumen aktif ({chunk_total:,} potongan teks)."
+            )
+        except Exception:
+            st.warning("Bundel korpus hukum gagal dimuat. Periksa data/corpus_bundle.jsonl.gz.")
     else:
         st.warning(
-            "Basis pengetahuan RAG belum tersedia. Jalankan `python scripts/ingest.py` "
-            "setelah menambahkan dokumen ke `data/raw/`, atau unggah dokumen di sidebar."
+            "Basis pengetahuan belum dimuat. Unggah dokumen pendukung di sidebar "
+            "atau aktifkan pencarian sumber resmi (.go.id)."
         )
 
     if pending_items:
         st.caption(
-            f"{len(pending_items)} sumber dalam manifest belum terindeks; rincian tercatat di `corpus/INVENTARIS.txt`."
+            f"{len(pending_items)} sumber dalam manifest belum terindeks "
+            "(mis. direktori PBH BPHN terblokir HTTP 403 — rujuk tautan resmi di sidebar)."
         )
 
     if not api_key:
-        st.warning("`GEMINI_API_KEY` belum ditemukan. Isi di `.env` atau kolom sidebar sebelum mengirim pertanyaan.")
+        st.warning(
+            "`GEMINI_API_KEY` belum ditemukan. Isi di Streamlit Secrets, `.env`, "
+            "atau kolom API key di sidebar sebelum mengirim pertanyaan."
+        )
 
     uploaded_chunks = [c for group in st.session_state["documents"].values() for c in group]
     history: list = st.session_state["chat_history"]
@@ -228,7 +260,7 @@ def main() -> None:
             if not is_user:
                 sources = msg_sources[assistant_idx] if assistant_idx < len(msg_sources) else []
                 if sources:
-                    show_sources(sources)
+                    show_sources(sources, msg_idx=assistant_idx)
                 render_download_button(str(msg.content), sources, key=f"download_{assistant_idx}")
                 assistant_idx += 1
 
@@ -239,10 +271,10 @@ def main() -> None:
     if not user_prompt:
         return
     if not api_key:
-        st.error("Isi Gemini API key di sidebar atau `GEMINI_API_KEY` pada `.env` terlebih dahulu.")
+        st.error("Isi Gemini API key di sidebar, Streamlit Secrets, atau `GEMINI_API_KEY` pada `.env` terlebih dahulu.")
         return
-    if web_search and (not SERPAPI_API_KEY or not search_query.strip()):
-        st.warning("Pencarian web dilewati: isi `SERPAPI_API_KEY` di `.env` dan kata kunci pencarian.")
+    if web_search and (not env_serpapi_key or not search_query.strip()):
+        st.warning("Pencarian web dilewati: isi `SERPAPI_API_KEY` dan kata kunci pencarian.")
 
     with st.chat_message("user"):
         st.markdown(user_prompt)
@@ -259,7 +291,8 @@ def main() -> None:
                 model=model_name,
                 api_key=api_key,
                 web_search_query=search_query if web_search else "",
-                serpapi_key=SERPAPI_API_KEY if web_search else "",
+                serpapi_key=env_serpapi_key if web_search else "",
+                top_k=top_k,
             )
         history.append(HumanMessage(content=user_prompt))
         history.append(AIMessage(content=reply))

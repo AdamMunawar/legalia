@@ -1,4 +1,4 @@
-"""Konfigurasi path, model AI, dan environment variables untuk LEGALIA."""
+"""Konfigurasi path, model AI, environment variables, dan Streamlit secrets untuk LEGALIA."""
 
 import os
 from pathlib import Path
@@ -9,6 +9,8 @@ DATA_DIR = BASE_DIR / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 TEMPLATES_DIR = DATA_DIR / "templates"
 STRUCTURED_DATA_DIR = DATA_DIR / "structured"
+CORPUS_BUNDLE_PATH = DATA_DIR / "corpus_bundle.jsonl.gz"
+CORPUS_BUNDLE_MANIFEST_PATH = DATA_DIR / "corpus_manifest.json"
 CORPUS_DIR = BASE_DIR / "corpus"
 CORPUS_PROCESSED_DIR = CORPUS_DIR / "processed"
 CORPUS_MANIFEST_PATH = CORPUS_DIR / "manifest.json"
@@ -16,18 +18,56 @@ CHROMA_DB_DIR = BASE_DIR / "chroma_db"
 
 load_dotenv(BASE_DIR / ".env")
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-SERPAPI_API_KEY = os.getenv("SERPAPI_API_KEY", "")
 
-LLM_MODEL = (
-    os.getenv("LEGALIA_LLM_MODEL")
-    or os.getenv("GEMINI_MODEL")
-    or "gemini-2.5-flash"
-)
-EMBEDDING_MODEL = os.getenv("LEGALIA_EMBEDDING_MODEL", "models/text-embedding-004")
-CHROMA_COLLECTION = os.getenv("LEGALIA_CHROMA_COLLECTION", "legalia_corpus")
-RETRIEVER_TOP_K = int(os.getenv("LEGALIA_TOP_K", "6"))
+def get_setting(name: str, default: str = "") -> str:
+    """Membaca konfigurasi dari environment variable lalu fallback ke st.secrets."""
+    value = os.getenv(name)
+    if value is not None and value != "":
+        return str(value)
+    try:
+        import streamlit as st
+
+        secret_value = st.secrets.get(name)
+        if secret_value is not None and str(secret_value) != "":
+            return str(secret_value)
+    except Exception:
+        # Di luar runtime Streamlit atau saat secrets.toml belum dibuat.
+        pass
+    return default
+
+
+def get_gemini_api_key() -> str:
+    return get_setting("GEMINI_API_KEY") or get_setting("GOOGLE_API_KEY")
+
+
+def get_serpapi_api_key() -> str:
+    return get_setting("SERPAPI_API_KEY")
+
+
+def get_llm_model() -> str:
+    return (
+        get_setting("LEGALIA_LLM_MODEL")
+        or get_setting("GEMINI_MODEL")
+        or "gemini-2.5-flash"
+    )
+
+
+def get_retriever_top_k() -> int:
+    try:
+        return max(1, int(get_setting("LEGALIA_TOP_K", "6")))
+    except ValueError:
+        return 6
+
+
+# Nilai snapshot awal (untuk kompatibilitas impor langsung di skrip offline).
+GEMINI_API_KEY = get_gemini_api_key()
+GROQ_API_KEY = get_setting("GROQ_API_KEY")
+SERPAPI_API_KEY = get_serpapi_api_key()
+
+LLM_MODEL = get_llm_model()
+EMBEDDING_MODEL = get_setting("LEGALIA_EMBEDDING_MODEL", "models/text-embedding-004")
+CHROMA_COLLECTION = get_setting("LEGALIA_CHROMA_COLLECTION", "legalia_corpus")
+RETRIEVER_TOP_K = get_retriever_top_k()
 MAX_UPLOAD_MB = 10
 MAX_UPLOAD_PDF_PAGES = 150
 MAX_UPLOAD_CHARS = 500_000

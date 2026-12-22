@@ -1,7 +1,8 @@
-"""Pipeline RAG hybrid (ChromaDB + korpus JSONL TF-IDF + Gemini) untuk LEGALIA."""
+"""Pipeline RAG hybrid (ChromaDB + korpus JSONL/bundel TF-IDF + Gemini) untuk LEGALIA."""
 
 from collections import Counter, defaultdict
 from datetime import date
+import gzip
 import json
 import math
 from pathlib import Path
@@ -15,6 +16,8 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from src.config import (
     CHROMA_COLLECTION,
     CHROMA_DB_DIR,
+    CORPUS_BUNDLE_MANIFEST_PATH,
+    CORPUS_BUNDLE_PATH,
     CORPUS_MANIFEST_PATH,
     CORPUS_PROCESSED_DIR,
     DISCLAIMER,
@@ -43,17 +46,25 @@ def tokenize(text: str) -> list[str]:
     ]
 
 
-def load_corpus_manifest(manifest_path: Path = CORPUS_MANIFEST_PATH) -> tuple[list[dict], list[dict]]:
-    """Memuat manifest korpus; mengembalikan (dokumen_aktif, dokumen_tertunda)."""
-    if not manifest_path.exists():
-        return [], []
-    try:
-        items = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (ValueError, OSError):
-        return [], []
+def _split_manifest(items: list[dict]) -> tuple[list[dict], list[dict]]:
     active = [item for item in items if item.get("status") in {"ready", "ready_ocr"}]
     pending = [item for item in items if item.get("status") not in {"ready", "ready_ocr"}]
     return active, pending
+
+
+def load_corpus_manifest(
+    manifest_path: Path = CORPUS_MANIFEST_PATH,
+    bundle_manifest_path: Path = CORPUS_BUNDLE_MANIFEST_PATH,
+) -> tuple[list[dict], list[dict]]:
+    """Memuat manifest korpus lokal; fallback ke manifest bundel deploy."""
+    for candidate in (manifest_path, bundle_manifest_path):
+        if candidate.exists():
+            try:
+                items = json.loads(candidate.read_text(encoding="utf-8"))
+                return _split_manifest(items)
+            except (ValueError, OSError):
+                continue
+    return [], []
 
 
 def get_corpus_signatures(
@@ -70,8 +81,23 @@ def get_corpus_signatures(
     return tuple(signatures)
 
 
+def get_bundle_signature(
+    bundle_path: Path = CORPUS_BUNDLE_PATH,
+    bundle_manifest_path: Path = CORPUS_BUNDLE_MANIFEST_PATH,
+) -> tuple[tuple[str, int, int], ...]:
+    """Mengembalikan signature bundel terkompresi untuk deployment cloud."""
+    if not bundle_path.exists() or not bundle_manifest_path.exists():
+        return ()
+    bstat = bundle_path.stat()
+    mstat = bundle_manifest_path.stat()
+    return (
+        (str(bundle_path), bstat.st_mtime_ns, bstat.st_size),
+        (str(bundle_manifest_path), mstat.st_mtime_ns, mstat.st_size),
+    )
+
+
 def load_corpus_chunks(signatures: tuple[tuple[str, int, int], ...]) -> list[dict]:
-    """Memuat seluruh potongan korpus terproses dari file JSONL."""
+    """Memuat seluruh potongan korpus terproses dari file JSONL lokal."""
     result: list[dict] = []
     for filename, _mtime, _size in signatures:
         for line in Path(filename).read_text(encoding="utf-8").splitlines():
@@ -96,14 +122,61 @@ def load_corpus_chunks(signatures: tuple[tuple[str, int, int], ...]) -> list[dic
     return result
 
 
+def load_bundle_chunks(
+    bundle_path: Path = CORPUS_BUNDLE_PATH,
+    bundle_manifest_path: Path = CORPUS_BUNDLE_MANIFEST_PATH,
+) -> tuple[list[dict], dict[int, dict]]:
+    """Memuat bundel terkompresi dengan tabel metadata bersama (hemat RAM)."""
+    manifest = json.loads(bundle_manifest_path.read_text(encoding="utf-8"))
+    meta_by_id: dict[str, tuple[int, dict]] = {}
+    meta_table: dict[int, dict] = {}
+    for meta_idx, item in enumerate(manifest):
+        if item.get("status") not in {"ready", "ready_ocr"}:
+            continue
+        doc_meta = {
+            "source": f"{item['id'].upper()} | {item['title']}",
+            "kind": item.get("legal_note", "Korpus hukum"),
+            "url": item.get("pdf_url", ""),
+            "landing_url": item.get("landing_url", item.get("pdf_url", "")),
+            "document_id": item["id"],
+            "document_part": item.get("document_part", ""),
+        }
+        meta_by_id[item["id"]] = (meta_idx, doc_meta)
+        meta_table[meta_idx] = doc_meta
+
+    chunks: list[dict] = []
+    with gzip.open(bundle_path, "rt", encoding="utf-8") as gz:
+        for line in gz:
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            entry = meta_by_id.get(rec["id"])
+            if not entry:
+                continue
+            meta_idx = entry[0]
+            text = rec.get("t", "")
+            page = rec.get("p", 1)
+            extraction = rec.get("e", "digital")
+            kind_override = rec.get("k", "")
+            for start in range(0, len(text), 1000):
+                part = text[start : start + 1200].strip()
+                if not part:
+                    continue
+                chunk = {"_m": meta_idx, "page": page, "text": part, "extraction": extraction}
+                if kind_override:
+                    chunk["kind"] = kind_override
+                chunks.append(chunk)
+    return chunks, meta_table
+
+
 class LexicalIndex:
     """Inverted index TF-IDF ringan untuk pencarian cepat tanpa API embedding."""
 
-    def __init__(self, chunks: list[dict]):
+    def __init__(self, chunks: list[dict], meta_table: dict[int, dict] | None = None):
         self.chunks = chunks
+        self.meta_table = meta_table or {}
         self.doc_count = len(chunks)
         self.postings: dict[str, list[tuple[int, float]]] = defaultdict(list)
-        self.idf: dict[str, float] = {}
 
         raw_postings: dict[str, list[tuple[int, int]]] = defaultdict(list)
         doc_norms: list[float] = [1.0] * self.doc_count
@@ -116,11 +189,23 @@ class LexicalIndex:
 
         for word, entries in raw_postings.items():
             idf = math.log(1.0 + self.doc_count / len(entries))
-            self.idf[word] = idf
             self.postings[word] = [
                 (idx, (1.0 + math.log(tf)) * idf / doc_norms[idx])
                 for idx, tf in entries
             ]
+
+    def _materialize(self, idx: int) -> dict:
+        chunk = self.chunks[idx]
+        meta_idx = chunk.get("_m")
+        if meta_idx is not None and meta_idx in self.meta_table:
+            merged = dict(self.meta_table[meta_idx])
+            merged["page"] = chunk["page"]
+            merged["text"] = chunk["text"]
+            merged["extraction"] = chunk.get("extraction", "")
+            if "kind" in chunk:
+                merged["kind"] = chunk["kind"]
+            return merged
+        return dict(chunk)
 
     def search(self, query: str, limit: int = RETRIEVER_TOP_K) -> list[dict]:
         query_words = set(tokenize(query))
@@ -131,7 +216,7 @@ class LexicalIndex:
             for idx, weight in self.postings.get(word, ()):
                 scores[idx] += weight
         top = sorted(scores.items(), key=lambda item: item[1], reverse=True)[:limit]
-        return [self.chunks[idx] for idx, score in top if score > 0]
+        return [self._materialize(idx) for idx, score in top if score > 0]
 
 
 def retrieve_lexical(query: str, chunks: list[dict], limit: int = RETRIEVER_TOP_K) -> list[dict]:
@@ -156,16 +241,19 @@ def get_active_backend() -> str:
     """Menjelaskan backend RAG yang aktif saat ini."""
     if has_chroma_index():
         return "chroma"
-    active, _ = load_corpus_manifest()
-    if active and get_corpus_signatures(active):
-        return "lexical_corpus"
+    if CORPUS_MANIFEST_PATH.exists():
+        active, _ = load_corpus_manifest(CORPUS_MANIFEST_PATH, Path("__none__"))
+        if active and get_corpus_signatures(active):
+            return "lexical_corpus"
+    if get_bundle_signature():
+        return "bundle_corpus"
     return "none"
 
 
 def get_llm(model: str = LLM_MODEL, api_key: str = GEMINI_API_KEY) -> ChatGoogleGenerativeAI:
     """Inisialisasi model Google Gemini melalui LangChain."""
     if not api_key:
-        raise ValueError("GEMINI_API_KEY belum diatur di file .env atau sidebar.")
+        raise ValueError("GEMINI_API_KEY belum diatur di file .env, Secrets, atau sidebar.")
     return ChatGoogleGenerativeAI(
         model=model,
         api_key=api_key,
@@ -290,7 +378,6 @@ def generate_response(
     top_k: int = RETRIEVER_TOP_K,
 ) -> tuple[str, list[dict]]:
     """Menghasilkan jawaban LEGALIA dengan konteks RAG hybrid, dokumen unggahan, dan rujukan LBH."""
-    # Gunakan beberapa pesan terakhir pengguna untuk memperkaya kueri penelusuran lanjutan
     recent_user_turns = [
         msg.content
         for msg in chat_history[-6:]
@@ -300,7 +387,6 @@ def generate_response(
 
     sources: list[dict] = []
 
-    # 1. Dokumen unggahan pengguna (jika ada)
     if uploaded_chunks:
         sources.extend(retrieve_lexical(retrieval_query, uploaded_chunks, limit=min(4, top_k)))
     elif uploaded_doc_text.strip():
@@ -313,7 +399,6 @@ def generate_response(
             }
         )
 
-    # 2. Korpus hukum (ChromaDB jika sudah di-index, fallback ke korpus JSONL TF-IDF)
     corpus_slots = max(2, top_k - len(sources)) if uploaded_chunks else top_k
     if has_chroma_index():
         try:
@@ -324,7 +409,6 @@ def generate_response(
     elif corpus_index is not None:
         sources.extend(corpus_index.search(retrieval_query, limit=corpus_slots))
 
-    # 3. Rujukan LBH lokal (bila lokasi diberikan dan CSV terisi)
     if location.strip():
         lbh_rows = search_lbh(location.strip(), limit=5)
         if lbh_rows:
@@ -337,7 +421,6 @@ def generate_response(
                 }
             )
 
-    # 4. Pencarian web resmi (.go.id) opsional via SerpAPI
     if web_search_query.strip() and serpapi_key:
         sources.extend(search_official(web_search_query.strip(), serpapi_key))
 

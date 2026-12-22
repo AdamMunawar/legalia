@@ -1,12 +1,8 @@
-streamlit>=1.38.0
+# Dependensi runtime utama untuk deployment Streamlit Community Cloud
+streamlit>=1.38.0,<2
 python-dotenv>=1.0.1
-langchain>=0.3.0
-langchain-core>=0.3.0
-langchain-community>=0.3.0
-langchain-text-splitters>=0.3.0
-langchain-google-genai>=2.0.0
-langchain-chroma>=0.1.4
-chromadb>=0.5.0
+langchain-core>=0.3.0,<2
+langchain-google-genai>=2.0.0,<5
 pymupdf>=1.24.0
 python-docx>=1.1.2
 pandas>=2.2.0
