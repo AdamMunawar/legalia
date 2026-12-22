@@ -5,5 +5,7 @@ __pycache__/
 .venv/
 venv/
 chroma_db/
+corpus/
+worksheet.pdf
 .DS_Store
 Thumbs.db

@@ -1,105 +1,276 @@
 """Entry point antarmuka Streamlit untuk chatbot LEGALIA."""
 
+import json
+
 import streamlit as st
 from langchain_core.messages import AIMessage, HumanMessage
 
-from src.config import CHROMA_DB_DIR, GEMINI_API_KEY
-from src.document_utils import build_docx_bytes, extract_text_from_upload
-from src.rag import generate_response
-
-st.set_page_config(
-    page_title="LEGALIA — Bantuan Hukum Awal UMKM & Startup",
-    page_icon="⚖️",
-    layout="wide",
+from src.config import (
+    DISCLAIMER,
+    GEMINI_API_KEY,
+    LLM_MODEL,
+    OFFICIAL_LINKS,
+    SERPAPI_API_KEY,
+)
+from src.document_utils import (
+    build_docx_bytes,
+    extract_document_pages,
+    has_docx_export,
+    make_chunks,
+)
+from src.prompts import MODES
+from src.rag import (
+    LexicalIndex,
+    generate_response,
+    get_active_backend,
+    get_corpus_signatures,
+    load_corpus_chunks,
+    load_corpus_manifest,
 )
 
-st.title("⚖️ LEGALIA")
-st.caption(
-    "Asisten Bantuan Hukum Awal Berbasis AI untuk Pelaku UMKM, Startup, Perusahaan, dan Freelancer"
-)
 
-with st.sidebar:
-    st.header("Pengaturan & Alat")
+@st.cache_resource(show_spinner=False)
+def get_cached_lexical_index(signatures: tuple[tuple[str, int, int], ...]) -> LexicalIndex | None:
+    """Memuat dan mengindeks korpus JSONL lokal sekali per perubahan file."""
+    if not signatures:
+        return None
+    chunks = load_corpus_chunks(signatures)
+    return LexicalIndex(chunks)
 
-    if not GEMINI_API_KEY:
-        st.warning("`GEMINI_API_KEY` belum ditemukan di `.env`.")
-    if not CHROMA_DB_DIR.exists() or not any(CHROMA_DB_DIR.iterdir()):
-        st.info(
-            "Basis pengetahuan RAG (`chroma_db/`) belum di-index. "
-            "Tambahkan dokumen ke `data/raw/` lalu jalankan `python scripts/ingest.py`."
+
+def show_sources(sources: list[dict]) -> None:
+    """Menampilkan daftar sumber yang diberikan kepada model sebagai konteks."""
+    with st.expander("Referensi Sumber (RAG & Dokumen)"):
+        st.caption(
+            "Daftar konteks penelusuran; bukan jaminan bahwa setiap sumber dipakai atau masih berlaku."
+        )
+        for idx, src in enumerate(sources, start=1):
+            label = src.get("source") or src.get("label") or f"Sumber {idx}"
+            page = src.get("page", "-")
+            st.markdown(f"**[S{idx}] {label}** — halaman/bagian `{page}`")
+            if src.get("kind"):
+                st.caption(src["kind"])
+            if src.get("url"):
+                st.link_button("Buka sumber", src["url"], key=f"link_{id(src)}_{idx}")
+            if src.get("text"):
+                st.text(src["text"])
+
+
+def render_download_button(content: str, sources: list[dict], key: str) -> None:
+    """Tombol unduh draf dalam format DOCX (bila tersedia) atau TXT."""
+    if has_docx_export():
+        source_notes = ""
+        if sources:
+            lines = [
+                f"[S{i}] {s.get('source', '')} (hal/bagian {s.get('page', '-')}) {s.get('url', '')}".strip()
+                for i, s in enumerate(sources, start=1)
+            ]
+            source_notes = "\n\nDAFTAR SUMBER:\n" + "\n".join(lines)
+        st.download_button(
+            label="Unduh jawaban / draf (.docx)",
+            data=build_docx_bytes("Draf Bantuan Hukum LEGALIA", content + source_notes),
+            file_name="legalia-draf.docx",
+            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            key=key,
+        )
+    else:
+        payload = content + "\n\n" + json.dumps(sources, ensure_ascii=False, indent=2)
+        st.download_button(
+            label="Unduh jawaban / draf (.txt)",
+            data=payload,
+            file_name="legalia-draf.txt",
+            mime="text/plain",
+            key=key,
         )
 
-    uploaded_file = st.file_uploader(
-        "Unggah Draf Kontrak / Dokumen (Opsional)",
-        type=["pdf", "docx", "txt", "md"],
-        help="Samarkan data sensitif (NIK, NPWP, rekening) sebelum mengunggah.",
+
+def main() -> None:
+    st.set_page_config(
+        page_title="LEGALIA — Bantuan Hukum Awal UMKM & Startup",
+        page_icon="⚖️",
+        layout="wide",
     )
 
-    if uploaded_file is not None:
-        try:
-            extracted = extract_text_from_upload(uploaded_file.name, uploaded_file.read())
-            st.session_state["uploaded_doc_text"] = extracted
-            st.session_state["uploaded_doc_name"] = uploaded_file.name
-            st.success(f"Dokumen dimuat: {uploaded_file.name}")
-        except Exception as exc:
-            st.error(f"Gagal membaca dokumen: {exc}")
-    else:
-        st.session_state.pop("uploaded_doc_text", None)
-        st.session_state.pop("uploaded_doc_name", None)
-
-    if st.button("Reset Percakapan", use_container_width=True):
-        st.session_state["chat_history"] = []
-        st.session_state["last_sources"] = []
-        st.rerun()
-
-    st.divider()
+    st.title("⚖️ LEGALIA")
+    st.write("Pahami persoalan hukum. Siapkan langkah berikutnya.")
     st.caption(
-        "⚠️ *Disclaimer*: LEGALIA menyediakan informasi bantuan hukum awal dan "
-        "tidak menggantikan konsultasi resmi dengan advokat atau notaris."
+        "Asisten Bantuan Hukum Awal Berbasis AI untuk Pelaku UMKM, Startup, Perusahaan (PT/CV), dan Freelancer"
     )
+    st.info(f"⚠️ {DISCLAIMER}")
 
-if "chat_history" not in st.session_state:
-    st.session_state["chat_history"] = []
-if "last_sources" not in st.session_state:
-    st.session_state["last_sources"] = []
+    st.session_state.setdefault("chat_history", [])
+    st.session_state.setdefault("message_sources", [])
+    st.session_state.setdefault("documents", {})
+    st.session_state.setdefault("upload_version", 0)
 
-for msg in st.session_state["chat_history"]:
-    role = "user" if isinstance(msg, HumanMessage) else "assistant"
-    with st.chat_message(role):
-        st.markdown(msg.content)
+    active_items, pending_items = load_corpus_manifest()
+    signatures = get_corpus_signatures(active_items)
+    backend = get_active_backend()
 
-user_prompt = st.chat_input(
-    "Ceritakan masalah hukum, perizinan (OSS/NIB/HKI), atau kontrak yang ingin ditanyakan..."
-)
+    with st.sidebar:
+        st.header("Layanan Hukum & Pengaturan")
+        mode = st.selectbox("Pilih kebutuhan", list(MODES))
+        location = st.text_input(
+            "Lokasi / yurisdiksi",
+            placeholder="Contoh: Kota Bandung, Jawa Barat",
+        )
+        model_name = st.text_input("Model Gemini", value=LLM_MODEL)
+        api_key = GEMINI_API_KEY or st.text_input("Gemini API key", type="password")
 
-if user_prompt:
+        web_search = st.checkbox(
+            "Cari sumber resmi di web (.go.id)",
+            value=False,
+            help="Kueri pencarian dikirim ke SerpAPI. Hindari menyertakan data pribadi.",
+        )
+        search_query = (
+            st.text_input("Kata kunci pencarian (tanpa identitas pribadi)")
+            if web_search
+            else ""
+        )
+
+        st.divider()
+        st.subheader("Dokumen Pendukung")
+        st.caption(
+            "Samarkan data sensitif (NIK, NPWP, rekening) sebelum mengunggah. "
+            "Unggahan hanya diproses di sesi ini dan tidak disimpan ke disk."
+        )
+        doc_kind = st.radio(
+            "Jenis dokumen",
+            [
+                "Dokumen kasus / kontrak pengguna",
+                "Korpus hukum (status berlaku belum diverifikasi)",
+            ],
+        )
+        uploads = st.file_uploader(
+            "Unggah draf kontrak / dokumen (Opsional)",
+            type=["pdf", "docx", "txt", "md", "csv", "json", "html"],
+            accept_multiple_files=True,
+            key=f"uploads_{st.session_state['upload_version']}",
+        )
+        if st.button("Tambahkan dokumen", use_container_width=True):
+            for uploaded in uploads or []:
+                try:
+                    pages = extract_document_pages(uploaded.name, uploaded.read())
+                    chunks = make_chunks(uploaded.name, pages, doc_kind)
+                    st.session_state["documents"][uploaded.name] = chunks
+                    st.success(f"{uploaded.name}: {len(chunks)} potongan terindeks.")
+                except Exception as exc:
+                    st.error(f"{uploaded.name}: gagal dibaca ({str(exc)[:180]})")
+
+        if st.session_state["documents"]:
+            for name, doc_chunks in st.session_state["documents"].items():
+                st.caption(f"• {name} ({len(doc_chunks)} potongan)")
+            if st.button("Hapus dokumen unggahan", use_container_width=True):
+                st.session_state["documents"] = {}
+                st.session_state["upload_version"] += 1
+                st.rerun()
+
+        st.divider()
+        if st.button("Reset Percakapan", use_container_width=True):
+            st.session_state["chat_history"] = []
+            st.session_state["message_sources"] = []
+            st.rerun()
+
+        st.caption("Direktori resmi untuk penelusuran lanjutan")
+        for title, url in OFFICIAL_LINKS:
+            st.link_button(title, url, use_container_width=True)
+
+    # Status basis pengetahuan aktif
+    corpus_index: LexicalIndex | None = None
+    if backend == "chroma":
+        st.caption("Basis pengetahuan aktif: **ChromaDB (Vector RAG)**.")
+    elif backend == "lexical_corpus":
+        try:
+            corpus_index = get_cached_lexical_index(signatures)
+            chunk_total = corpus_index.doc_count if corpus_index else 0
+            st.caption(
+                f"Basis pengetahuan aktif: **Korpus hukum lokal (TF-IDF)** — "
+                f"{len(signatures)} dokumen aktif ({chunk_total:,} potongan teks)."
+            )
+        except Exception:
+            st.warning("Indeks korpus lokal gagal dimuat. Periksa corpus/processed dan manifest.")
+    else:
+        st.warning(
+            "Basis pengetahuan RAG belum tersedia. Jalankan `python scripts/ingest.py` "
+            "setelah menambahkan dokumen ke `data/raw/`, atau unggah dokumen di sidebar."
+        )
+
+    if pending_items:
+        st.caption(
+            f"{len(pending_items)} sumber dalam manifest belum terindeks; rincian tercatat di `corpus/INVENTARIS.txt`."
+        )
+
+    if not api_key:
+        st.warning("`GEMINI_API_KEY` belum ditemukan. Isi di `.env` atau kolom sidebar sebelum mengirim pertanyaan.")
+
+    uploaded_chunks = [c for group in st.session_state["documents"].values() for c in group]
+    history: list = st.session_state["chat_history"]
+    msg_sources: list[list[dict]] = st.session_state["message_sources"]
+
+    if not history:
+        st.write(
+            "Ceritakan kejadian, pihak yang terlibat, dan hasil yang Anda harapkan. "
+            "Hindari menyertakan NIK, kata sandi, atau data sensitif."
+        )
+        with st.expander("Contoh pertanyaan"):
+            st.markdown(
+                "- Pelanggan belum membayar sesuai kontrak. Bukti apa yang perlu saya siapkan?\n"
+                "- Tolong tinjau risiko dalam kontrak vendor yang saya unggah.\n"
+                "- Apa yang perlu diperiksa sebelum mengurus NIB dan merek?\n"
+                "- Bantu susun draf somasi dengan data yang masih kosong diberi placeholder."
+            )
+
+    assistant_idx = 0
+    for msg in history:
+        is_user = isinstance(msg, HumanMessage)
+        with st.chat_message("user" if is_user else "assistant"):
+            st.markdown(msg.content)
+            if not is_user:
+                sources = msg_sources[assistant_idx] if assistant_idx < len(msg_sources) else []
+                if sources:
+                    show_sources(sources)
+                render_download_button(str(msg.content), sources, key=f"download_{assistant_idx}")
+                assistant_idx += 1
+
+    user_prompt = st.chat_input(
+        "Ceritakan masalah hukum, perizinan (OSS/NIB/HKI), atau kontrak yang ingin ditanyakan...",
+        max_chars=12000,
+    )
+    if not user_prompt:
+        return
+    if not api_key:
+        st.error("Isi Gemini API key di sidebar atau `GEMINI_API_KEY` pada `.env` terlebih dahulu.")
+        return
+    if web_search and (not SERPAPI_API_KEY or not search_query.strip()):
+        st.warning("Pencarian web dilewati: isi `SERPAPI_API_KEY` di `.env` dan kata kunci pencarian.")
+
     with st.chat_message("user"):
         st.markdown(user_prompt)
 
-    with st.chat_message("assistant"):
+    try:
         with st.spinner("Menganalisis permasalahan & menelusuri dasar hukum..."):
-            try:
-                reply, sources = generate_response(
-                    user_query=user_prompt,
-                    chat_history=st.session_state["chat_history"],
-                    uploaded_doc_text=st.session_state.get("uploaded_doc_text", ""),
-                )
-                st.markdown(reply)
+            reply, sources = generate_response(
+                user_query=user_prompt,
+                chat_history=history,
+                uploaded_chunks=uploaded_chunks,
+                corpus_index=corpus_index,
+                mode=mode,
+                location=location,
+                model=model_name,
+                api_key=api_key,
+                web_search_query=search_query if web_search else "",
+                serpapi_key=SERPAPI_API_KEY if web_search else "",
+            )
+        history.append(HumanMessage(content=user_prompt))
+        history.append(AIMessage(content=reply))
+        msg_sources.append(sources)
+        st.rerun()
+    except Exception:
+        st.error(
+            "Jawaban belum berhasil dibuat. Periksa API key, nama model, koneksi internet, "
+            "dan kuota, lalu kirim ulang. Percakapan sebelumnya tetap tersedia."
+        )
 
-                if sources:
-                    with st.expander("Referensi Sumber Hukum (RAG)"):
-                        for src in sources:
-                            st.write(f"- {src['label']}")
 
-                st.download_button(
-                    label="Unduh Jawaban sebagai Draf (.docx)",
-                    data=build_docx_bytes("Draf Bantuan Hukum LEGALIA", reply),
-                    file_name="draf_legalia.docx",
-                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                )
-
-                st.session_state["chat_history"].append(HumanMessage(content=user_prompt))
-                st.session_state["chat_history"].append(AIMessage(content=reply))
-                st.session_state["last_sources"] = sources
-            except Exception as exc:
-                st.error(f"Terjadi kesalahan saat memproses permintaan: {exc}")
+if __name__ == "__main__":
+    main()
