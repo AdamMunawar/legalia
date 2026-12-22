@@ -52,6 +52,10 @@ def get_llm_model() -> str:
     )
 
 
+def get_llm_fallback_model() -> str:
+    return get_setting("LEGALIA_LLM_FALLBACK_MODEL", "gemini-3.1-flash-lite")
+
+
 def get_retriever_top_k() -> int:
     try:
         return max(1, int(get_setting("LEGALIA_TOP_K", "6")))
@@ -65,6 +69,7 @@ GROQ_API_KEY = get_setting("GROQ_API_KEY")
 SERPAPI_API_KEY = get_serpapi_api_key()
 
 LLM_MODEL = get_llm_model()
+LLM_FALLBACK_MODEL = get_llm_fallback_model()
 EMBEDDING_MODEL = get_setting("LEGALIA_EMBEDDING_MODEL", "models/text-embedding-004")
 CHROMA_COLLECTION = get_setting("LEGALIA_CHROMA_COLLECTION", "legalia_corpus")
 RETRIEVER_TOP_K = get_retriever_top_k()

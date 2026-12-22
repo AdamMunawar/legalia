@@ -23,6 +23,7 @@ from src.config import (
     DISCLAIMER,
     EMBEDDING_MODEL,
     GEMINI_API_KEY,
+    LLM_FALLBACK_MODEL,
     LLM_MODEL,
     RETRIEVER_TOP_K,
 )
@@ -259,8 +260,52 @@ def get_llm(model: str = LLM_MODEL, api_key: str = GEMINI_API_KEY) -> ChatGoogle
         api_key=api_key,
         temperature=0.2,
         timeout=60,
-        max_retries=1,
+        max_retries=0,
     )
+
+
+def is_transient_llm_error(exc: Exception) -> bool:
+    """Mengidentifikasi gangguan layanan yang aman untuk dicoba dengan model cadangan."""
+    detail = f"{type(exc).__name__}: {exc}".lower()
+    return any(
+        marker in detail
+        for marker in (
+            "429",
+            "500",
+            "503",
+            "unavailable",
+            "resource_exhausted",
+            "internal",
+            "overloaded",
+        )
+    )
+
+
+def invoke_llm_with_fallback(
+    messages: list[BaseMessage],
+    model: str,
+    api_key: str,
+):
+    """Memanggil model utama dan fallback hanya saat layanan sedang sementara bermasalah."""
+    try:
+        return get_llm(model=model, api_key=api_key).invoke(messages)
+    except Exception as primary_error:
+        fallback_model = (LLM_FALLBACK_MODEL or "").strip()
+        if (
+            not fallback_model
+            or fallback_model == model
+            or not is_transient_llm_error(primary_error)
+        ):
+            raise
+
+        try:
+            return get_llm(model=fallback_model, api_key=api_key).invoke(messages)
+        except Exception as fallback_error:
+            raise RuntimeError(
+                f"Model utama '{model}' dan model cadangan '{fallback_model}' gagal. "
+                f"Utama: {type(primary_error).__name__}: {str(primary_error)[:240]}; "
+                f"cadangan: {type(fallback_error).__name__}: {str(fallback_error)[:240]}"
+            ) from fallback_error
 
 
 def get_vectorstore(api_key: str = GEMINI_API_KEY):
@@ -455,8 +500,7 @@ def generate_response(
         )
     )
 
-    llm = get_llm(model=model, api_key=api_key)
-    response = llm.invoke(messages)
+    response = invoke_llm_with_fallback(messages, model=model, api_key=api_key)
     answer = extract_answer_text(response.content).strip()
     if not answer:
         raise ValueError("Model mengembalikan jawaban kosong.")

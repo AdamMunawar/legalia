@@ -32,6 +32,15 @@ from src.rag import (
 )
 
 
+MODE_GUIDANCE = {
+    "Pemetaan masalah & kronologi": "Susun kejadian, pihak terkait, bukti, dan isu utama.",
+    "Penelusuran dasar hukum": "Cari aturan yang relevan dan pahami batas verifikasinya.",
+    "Drafting & review kontrak": "Periksa risiko klausul atau mulai susun draf dengan placeholder.",
+    "Perizinan & kekayaan intelektual": "Buat checklist NIB, izin usaha, merek, atau HKI.",
+    "Dokumen advokasi & rujukan": "Siapkan kronologi, somasi, pengaduan, atau pilihan rujukan.",
+}
+
+
 @st.cache_resource(show_spinner="Menyiapkan basis pengetahuan hukum lokal...")
 def get_cached_lexical_index(signatures: tuple[tuple[str, int, int], ...]) -> LexicalIndex | None:
     """Memuat dan mengindeks korpus JSONL lokal sekali per perubahan file."""
@@ -52,7 +61,7 @@ def get_cached_bundle_index(signature: tuple[tuple[str, int, int], ...]) -> Lexi
 
 def show_sources(sources: list[dict], msg_idx: int) -> None:
     """Menampilkan daftar sumber yang diberikan kepada model sebagai konteks."""
-    with st.expander("Referensi Sumber (RAG & Dokumen)"):
+    with st.expander(f"Lihat {len(sources)} sumber rujukan"):
         st.caption(
             "Daftar konteks penelusuran; bukan jaminan bahwa setiap sumber dipakai atau masih berlaku."
         )
@@ -65,7 +74,10 @@ def show_sources(sources: list[dict], msg_idx: int) -> None:
             if src.get("url"):
                 st.link_button("Buka sumber", src["url"], key=f"link_{msg_idx}_{idx}")
             if src.get("text"):
-                st.text(src["text"])
+                excerpt = str(src["text"])
+                if len(excerpt) > 1600:
+                    excerpt = excerpt[:1600].rstrip() + "\n..."
+                st.text(excerpt)
 
 
 def render_download_button(content: str, sources: list[dict], key: str) -> None:
@@ -103,12 +115,91 @@ def main() -> None:
         layout="wide",
     )
 
-    st.title("⚖️ LEGALIA")
-    st.write("Pahami persoalan hukum. Siapkan langkah berikutnya.")
-    st.caption(
-        "Asisten Bantuan Hukum Awal Berbasis AI untuk Pelaku UMKM, Startup, Perusahaan (PT/CV), dan Freelancer"
+    st.markdown(
+        """
+        <style>
+        .stApp {
+            background-color: #FAF9F6;
+        }
+        [data-testid="stHeader"] {
+            background: transparent;
+        }
+        [data-testid="stSidebar"] {
+            background-color: #EEF3F5;
+            border-right: 1px solid #D9E2EC;
+        }
+        .legalia-hero {
+            background: #FFFDF8;
+            border: 1px solid #E5E0D7;
+            border-left: 4px solid #1B4965;
+            border-radius: 12px;
+            box-shadow: 0 5px 18px rgba(16, 42, 67, 0.05);
+            padding: 1.15rem 1.35rem 1rem;
+        }
+        .legalia-eyebrow {
+            color: #A46F20;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+        .legalia-hero h1 {
+            color: #102A43;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 2.8rem;
+            letter-spacing: 0.02em;
+            margin: 0.15rem 0 0.25rem;
+        }
+        .legalia-hero p {
+            color: #52606D;
+            font-size: 1.05rem;
+            margin: 0;
+        }
+        .legalia-rule {
+            border-top: 1px solid #D7C6A3;
+            color: #7B5E21;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            margin-top: 0.85rem;
+            padding-top: 0.65rem;
+        }
+        [data-testid="stSidebar"] h2,
+        [data-testid="stSidebar"] h3 {
+            color: #102A43;
+        }
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            background: #FFFDF8;
+            border-color: #E5E0D7;
+        }
+        div[data-testid="stChatMessage"] {
+            background: #FFFDF8;
+            border: 1px solid #E5E0D7;
+            border-radius: 12px;
+        }
+        div[data-baseweb="input"],
+        div[data-baseweb="textarea"] {
+            background: #FFFFFF;
+            border-color: #C9D3DC;
+        }
+        button[kind="primary"] {
+            background-color: #1B4965;
+            border-color: #1B4965;
+        }
+        </style>
+        <div class="legalia-hero">
+            <div class="legalia-eyebrow">Legal desk · bantuan hukum awal</div>
+            <h1>LEGALIA</h1>
+            <p>Pahami persoalan hukum. Siapkan langkah berikutnya.</p>
+            <div class="legalia-rule">UMKM · KONTRAK · PERIZINAN · HKI</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
-    st.info(f"⚠️ {DISCLAIMER}")
+    st.caption(
+        "Untuk UMKM, startup, perusahaan, freelancer, dan siapa pun yang ingin memahami langkah hukum berikutnya."
+    )
+    st.info(DISCLAIMER, icon="⚠️")
 
     st.session_state.setdefault("chat_history", [])
     st.session_state.setdefault("message_sources", [])
@@ -126,108 +217,143 @@ def main() -> None:
     backend = get_active_backend()
 
     with st.sidebar:
-        st.header("Layanan Hukum & Pengaturan")
-        mode = st.selectbox("Pilih kebutuhan", list(MODES))
+        st.header("Mulai dari sini")
+        st.caption("Pilih fokus, tambahkan konteks bila perlu, lalu tulis pertanyaan Anda.")
+        mode = st.selectbox(
+            "Fokus pertanyaan",
+            list(MODES),
+            help="Fokus membantu LEGALIA menyusun jawaban yang lebih relevan.",
+        )
+        st.caption(MODE_GUIDANCE[mode])
         location = st.text_input(
-            "Lokasi / yurisdiksi",
+            "Lokasi atau yurisdiksi (opsional)",
             placeholder="Contoh: Kota Bandung, Jawa Barat",
-        )
-        model_name = st.text_input("Model Gemini", value=default_model)
-        api_key = env_gemini_key or st.text_input("Gemini API key", type="password")
-
-        web_search = st.checkbox(
-            "Cari sumber resmi di web (.go.id)",
-            value=False,
-            help="Kueri pencarian dikirim ke SerpAPI. Hindari menyertakan data pribadi.",
-        )
-        search_query = (
-            st.text_input("Kata kunci pencarian (tanpa identitas pribadi)")
-            if web_search
-            else ""
+            help="Isi bila jawaban bergantung pada lokasi usaha atau lembaga tertentu.",
         )
 
-        st.divider()
-        st.subheader("Dokumen Pendukung")
-        st.caption(
-            "Samarkan data sensitif (NIK, NPWP, rekening) sebelum mengunggah. "
-            "Unggahan hanya diproses di sesi ini dan tidak disimpan ke disk."
-        )
-        doc_kind = st.radio(
-            "Jenis dokumen",
-            [
-                "Dokumen kasus / kontrak pengguna",
-                "Korpus hukum (status berlaku belum diverifikasi)",
-            ],
-        )
-        uploads = st.file_uploader(
-            "Unggah draf kontrak / dokumen (Opsional)",
-            type=["pdf", "docx", "txt", "md", "csv", "json", "html"],
-            accept_multiple_files=True,
-            key=f"uploads_{st.session_state['upload_version']}",
-        )
-        if st.button("Tambahkan dokumen", width="stretch"):
-            for uploaded in uploads or []:
-                try:
-                    pages = extract_document_pages(uploaded.name, uploaded.read())
-                    chunks = make_chunks(uploaded.name, pages, doc_kind)
-                    st.session_state["documents"][uploaded.name] = chunks
-                    st.success(f"{uploaded.name}: {len(chunks)} potongan terindeks.")
-                except Exception as exc:
-                    st.error(f"{uploaded.name}: gagal dibaca ({str(exc)[:180]})")
+        api_key = env_gemini_key
+        with st.expander("Pengaturan lanjutan", expanded=not bool(env_gemini_key)):
+            model_name = st.text_input(
+                "Model AI",
+                value=default_model,
+                help="Biarkan nilai bawaan kecuali Anda memang perlu mengganti model.",
+            )
+            if env_gemini_key:
+                st.success("API key siap digunakan dari konfigurasi lokal.", icon="✅")
+            else:
+                api_key = st.text_input(
+                    "Gemini API key",
+                    type="password",
+                    help="Atau isi GEMINI_API_KEY di file .env.",
+                )
 
-        if st.session_state["documents"]:
-            for name, doc_chunks in st.session_state["documents"].items():
-                st.caption(f"• {name} ({len(doc_chunks)} potongan)")
-            if st.button("Hapus dokumen unggahan", width="stretch"):
-                st.session_state["documents"] = {}
-                st.session_state["upload_version"] += 1
-                st.rerun()
+        web_search = False
+        search_query = ""
+        with st.expander("Pencarian web resmi (opsional)"):
+            web_search = st.checkbox(
+                "Gunakan sumber resmi pemerintah (.go.id)",
+                value=False,
+                help="Kueri pencarian dikirim ke SerpAPI. Jangan sertakan data pribadi.",
+            )
+            if web_search:
+                search_query = st.text_input(
+                    "Kata kunci pencarian",
+                    placeholder="Contoh: syarat NIB usaha makanan",
+                )
 
         st.divider()
-        if st.button("Reset Percakapan", width="stretch"):
+        with st.expander("Lampirkan dokumen (opsional)"):
+            st.caption(
+                "Samarkan NIK, NPWP, rekening, dan data sensitif lain. Dokumen hanya diproses di sesi ini."
+            )
+            doc_kind = st.radio(
+                "Dokumen ini digunakan sebagai",
+                [
+                    "Dokumen kasus / kontrak pengguna",
+                    "Korpus hukum (status berlaku belum diverifikasi)",
+                ],
+            )
+            uploads = st.file_uploader(
+                "Pilih PDF, DOCX, TXT, MD, CSV, JSON, atau HTML",
+                type=["pdf", "docx", "txt", "md", "csv", "json", "html"],
+                accept_multiple_files=True,
+                key=f"uploads_{st.session_state['upload_version']}",
+            )
+            if st.button(
+                "Tambahkan ke konteks",
+                width="stretch",
+                type="primary",
+                disabled=not uploads,
+            ):
+                for uploaded in uploads or []:
+                    try:
+                        pages = extract_document_pages(uploaded.name, uploaded.read())
+                        chunks = make_chunks(uploaded.name, pages, doc_kind)
+                        st.session_state["documents"][uploaded.name] = chunks
+                        st.success(f"{uploaded.name}: {len(chunks)} bagian siap digunakan.")
+                    except Exception as exc:
+                        st.error(f"{uploaded.name}: gagal dibaca ({str(exc)[:180]})")
+
+            if st.session_state["documents"]:
+                st.success(
+                    f"{len(st.session_state['documents'])} dokumen siap digunakan.",
+                    icon="📎",
+                )
+                for name, doc_chunks in st.session_state["documents"].items():
+                    st.caption(f"• {name} ({len(doc_chunks)} bagian)")
+                if st.button("Hapus semua dokumen", width="stretch"):
+                    st.session_state["documents"] = {}
+                    st.session_state["upload_version"] += 1
+                    st.rerun()
+
+        st.divider()
+        if st.button("Mulai percakapan baru", width="stretch"):
             st.session_state["chat_history"] = []
             st.session_state["message_sources"] = []
             st.rerun()
 
-        st.caption("Direktori resmi untuk penelusuran lanjutan")
-        for title, url in OFFICIAL_LINKS:
-            st.link_button(title, url, width="stretch")
+        with st.expander("Tautan resmi untuk cek lanjutan"):
+            for title, url in OFFICIAL_LINKS:
+                st.link_button(title, url, width="stretch")
 
     # Status basis pengetahuan aktif
     corpus_index: LexicalIndex | None = None
     if backend == "chroma":
-        st.caption("Basis pengetahuan aktif: **ChromaDB (Vector RAG)**.")
+        st.success("Basis pengetahuan siap: ChromaDB (Vector RAG).", icon="✅")
     elif backend == "lexical_corpus":
         try:
             corpus_index = get_cached_lexical_index(local_signatures)
             chunk_total = corpus_index.doc_count if corpus_index else 0
-            st.caption(
-                f"Basis pengetahuan aktif: **Korpus hukum lokal (TF-IDF)** — "
-                f"{len(local_signatures)} dokumen aktif ({chunk_total:,} potongan teks)."
+            st.success(
+                f"Basis pengetahuan siap: korpus hukum lokal (TF-IDF) — "
+                f"{len(local_signatures)} dokumen aktif ({chunk_total:,} potongan teks).",
+                icon="✅",
             )
         except Exception:
-            st.warning("Indeks korpus lokal gagal dimuat. Periksa corpus/processed dan manifest.")
+            st.warning("Basis pengetahuan lokal belum siap. Periksa corpus/processed dan manifest.")
     elif backend == "bundle_corpus":
         try:
             corpus_index = get_cached_bundle_index(bundle_signature)
             chunk_total = corpus_index.doc_count if corpus_index else 0
-            st.caption(
-                f"Basis pengetahuan aktif: **Korpus hukum LEGALIA (TF-IDF)** — "
-                f"{len(active_items)} dokumen aktif ({chunk_total:,} potongan teks)."
+            st.success(
+                f"Basis pengetahuan siap: korpus hukum LEGALIA (TF-IDF) — "
+                f"{len(active_items)} dokumen aktif ({chunk_total:,} potongan teks).",
+                icon="✅",
             )
         except Exception:
-            st.warning("Bundel korpus hukum gagal dimuat. Periksa data/corpus_bundle.jsonl.gz.")
+            st.warning("Basis pengetahuan belum siap. Periksa data/corpus_bundle.jsonl.gz.")
     else:
         st.warning(
-            "Basis pengetahuan belum dimuat. Unggah dokumen pendukung di sidebar "
-            "atau aktifkan pencarian sumber resmi (.go.id)."
+            "Belum ada basis pengetahuan lokal. Anda tetap bisa mengunggah dokumen "
+            "atau mengaktifkan pencarian sumber resmi (.go.id)."
         )
 
     if pending_items:
-        st.caption(
-            f"{len(pending_items)} sumber dalam manifest belum terindeks "
-            "(mis. direktori PBH BPHN terblokir HTTP 403 — rujuk tautan resmi di sidebar)."
-        )
+        with st.expander("Catatan cakupan sumber"):
+            st.caption(
+                f"{len(pending_items)} sumber dalam manifest belum terindeks "
+                "(mis. direktori PBH BPHN terblokir HTTP 403). Gunakan tautan resmi di sidebar untuk verifikasi."
+            )
 
     if not api_key:
         st.warning(
@@ -240,16 +366,25 @@ def main() -> None:
     msg_sources: list[list[dict]] = st.session_state["message_sources"]
 
     if not history:
-        st.write(
-            "Ceritakan kejadian, pihak yang terlibat, dan hasil yang Anda harapkan. "
-            "Hindari menyertakan NIK, kata sandi, atau data sensitif."
-        )
-        with st.expander("Contoh pertanyaan"):
+        with st.container(border=True):
+            st.subheader("Mulai dengan 3 langkah sederhana")
+            step1, step2, step3 = st.columns(3)
+            with step1:
+                st.markdown("**1. Pilih fokus**")
+                st.caption("Tentukan jenis bantuan di sidebar.")
+            with step2:
+                st.markdown("**2. Ceritakan konteks**")
+                st.caption("Sebutkan kronologi, pihak, dan tujuan Anda.")
+            with step3:
+                st.markdown("**3. Tinjau langkahnya**")
+                st.caption("Periksa sumber dan batasan jawaban.")
+        st.write("Tulis pertanyaan dengan bahasa sehari-hari. Hindari NIK, kata sandi, dan data sensitif.")
+        with st.expander("Contoh pertanyaan yang bisa langsung dicoba", expanded=True):
             st.markdown(
-                "- Pelanggan belum membayar sesuai kontrak. Bukti apa yang perlu saya siapkan?\n"
-                "- Tolong tinjau risiko dalam kontrak vendor yang saya unggah.\n"
-                "- Apa yang perlu diperiksa sebelum mengurus NIB dan merek?\n"
-                "- Bantu susun draf somasi dengan data yang masih kosong diberi placeholder."
+                "- **Pembayaran:** Pelanggan belum membayar sesuai kontrak. Bukti apa yang perlu saya siapkan?\n"
+                "- **Kontrak:** Tolong tinjau risiko dalam kontrak vendor yang saya unggah.\n"
+                "- **Perizinan:** Apa yang perlu diperiksa sebelum mengurus NIB dan merek?\n"
+                "- **Somasi:** Bantu susun draf somasi dengan data yang masih kosong diberi placeholder."
             )
 
     assistant_idx = 0
@@ -265,7 +400,7 @@ def main() -> None:
                 assistant_idx += 1
 
     user_prompt = st.chat_input(
-        "Ceritakan masalah hukum, perizinan (OSS/NIB/HKI), atau kontrak yang ingin ditanyakan...",
+        "Tulis pertanyaan Anda di sini — misalnya tentang kontrak, NIB, merek, atau somasi...",
         max_chars=12000,
     )
     if not user_prompt:

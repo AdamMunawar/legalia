@@ -149,6 +149,7 @@ Kemudian buka [http://localhost:8502](http://localhost:8502).
 
 - **API key belum ditemukan**: pastikan file `.env` berada di root proyek dan berisi `GEMINI_API_KEY`.
 - **Model `404 NOT_FOUND`**: gunakan `LEGALIA_LLM_MODEL=gemini-3.5-flash-lite`, lalu restart Streamlit.
+- **Model `503 UNAVAILABLE` / sedang padat**: aplikasi otomatis mencoba `gemini-3.1-flash-lite` sebagai model cadangan.
 - **Jawaban gagal dibuat**: periksa koneksi internet, API key, kuota Gemini, dan detail teknis yang tampil di bawah pesan error.
 - **PDF hasil scan tidak terbaca**: lakukan OCR terlebih dahulu; aplikasi hanya dapat mengekstrak teks yang tersedia.
 
@@ -166,6 +167,7 @@ Kemudian buka [http://localhost:8502](http://localhost:8502).
    ```toml
    GEMINI_API_KEY = "ISI_KEY_GEMINI_ANDA"
    LEGALIA_LLM_MODEL = "gemini-3.5-flash-lite"
+   LEGALIA_LLM_FALLBACK_MODEL = "gemini-3.1-flash-lite"
    SERPAPI_API_KEY = ""
    ```
 5. Klik **Deploy**. Bundel korpus hukum `data/corpus_bundle.jsonl.gz` (4,74 MB) otomatis termuat sehingga 61 dokumen hukum langsung aktif tanpa setup database eksternal.
