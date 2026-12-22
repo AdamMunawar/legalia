@@ -52,7 +52,7 @@ STARTER_PROMPTS = [
     ),
     (
         "Tinjau kontrak vendor",
-        "Periksa risiko klausul pada draf kontrak yang saya lampirkan.",
+        "Periksa risiko klausul pada draf kontrak vendor yang saya lampirkan.",
         "Tolong tinjau risiko klausul utama dalam kontrak vendor yang saya lampirkan.",
     ),
     (
@@ -85,6 +85,19 @@ ARROW_UP_DATA_URI = (
     "fill='none' stroke='%23FAF9F6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' "
     "viewBox='0 0 16 16'%3E"
     "%3Cpath d='M8 13V3M3.5 7.5L8 3l4.5 4.5'/%3E%3C/svg%3E"
+)
+
+# List (hamburger) & X close icons untuk navbar/drawer mobile, warna biru tua #1B4965
+LIST_ICON_DATA_URI = (
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' "
+    "fill='%231B4965' viewBox='0 0 256 256'%3E"
+    "%3Cpath d='M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z'/%3E%3C/svg%3E"
+)
+
+CLOSE_X_DATA_URI = (
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' "
+    "fill='%231B4965' viewBox='0 0 256 256'%3E"
+    "%3Cpath d='M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z'/%3E%3C/svg%3E"
 )
 
 
@@ -144,10 +157,29 @@ def inject_styles() -> None:
         /* Sembunyikan chrome bawaan Streamlit */
         [data-testid="stHeader"],
         [data-testid="stToolbar"],
-        [data-testid="stDecoration"],
-        [data-testid="stSidebarCollapseButton"],
-        [data-testid="collapsedControl"] {{
+        [data-testid="stDecoration"] {{
             display: none !important;
+        }}
+
+        /* Desktop: sidebar permanen selalu terbuka (abaikan state collapse dari mobile) */
+        @media (min-width: 769px) {{
+            [data-testid="stSidebar"] {{
+                transform: none !important;
+                margin-left: 0 !important;
+                visibility: visible !important;
+                display: flex !important;
+                position: relative !important;
+            }}
+            [data-testid="stSidebarHeader"],
+            [data-testid="stSidebarCollapseButton"],
+            [data-testid="collapsedControl"],
+            [data-testid="stSidebarCollapsedControl"] {{
+                display: none !important;
+                height: 0 !important;
+                min-height: 0 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }}
         }}
 
         .block-container,
@@ -163,9 +195,9 @@ def inject_styles() -> None:
             padding: 80px 32px 28px 32px !important;
         }}
 
-        /* Saat New Chat (tanpa navbar), pusatkan vertikal dalam 100vh tanpa terpotong */
+        /* Saat New Chat (tanpa navbar), pusatkan vertikal dalam 100dvh tanpa terpotong */
         [data-testid="stMainBlockContainer"]:has(.legalia-welcome) {{
-            min-height: 100vh !important;
+            min-height: 100dvh !important;
             display: flex !important;
             flex-direction: column !important;
             justify-content: center !important;
@@ -177,6 +209,14 @@ def inject_styles() -> None:
             width: 100% !important;
         }}
 
+        /* Sembunyikan gap container dari iframe JS helper (0px) */
+        [data-testid="stElementContainer"]:has(iframe[height="0"]) {{
+            display: none !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+
         /* === SIDEBAR (272px, pad=20,16,20,16, gap=16, sw=1) === */
         [data-testid="stSidebar"] {{
             background-color: var(--cream) !important;
@@ -184,15 +224,6 @@ def inject_styles() -> None:
             width: 272px !important;
             min-width: 272px !important;
             max-width: 272px !important;
-        }}
-
-        /* Hapus spacer header kosong bawaan Streamlit di atas sidebar */
-        [data-testid="stSidebarHeader"] {{
-            display: none !important;
-            height: 0 !important;
-            min-height: 0 !important;
-            padding: 0 !important;
-            margin: 0 !important;
         }}
 
         [data-testid="stSidebar"] > div:first-child {{
@@ -221,74 +252,75 @@ def inject_styles() -> None:
             gap: 4px !important;
         }}
 
-        /* Sidebar Header: h=36, pad=0,0,0,12, vertical align center antara LEGALIA & tombol */
-        [data-testid="stSidebar"] [data-testid="stHorizontalBlock"] {{
-            display: flex !important;
-            align-items: center !important;
-            justify-content: space-between !important;
-            height: 36px !important;
-            min-height: 36px !important;
-            padding: 0 0 0 12px !important;
-            gap: 0 !important;
-            margin: 0 0 16px 0 !important;
-        }}
-
-        [data-testid="stSidebar"] [data-testid="stColumn"] {{
-            display: flex !important;
-            align-items: center !important;
-            height: 36px !important;
-            min-width: 0 !important;
-            padding: 0 !important;
-            margin: 0 !important;
-        }}
-
-        [data-testid="stSidebar"] [data-testid="stHorizontalBlock"] [data-testid="stElementContainer"],
-        [data-testid="stSidebar"] [data-testid="stHorizontalBlock"] [data-testid="stMarkdownContainer"],
-        [data-testid="stSidebar"] [data-testid="stHorizontalBlock"] .stButton {{
-            display: flex !important;
-            align-items: center !important;
-            height: 36px !important;
-            margin: 0 !important;
+        [data-testid="stSidebar"] [data-testid="stElementContainer"]:has(.legalia-sb-brand),
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"]:has(.legalia-sb-brand) {{
+            margin: 0 0 12px 0 !important;
             padding: 0 !important;
         }}
 
         .legalia-sb-brand {{
             font-family: "DM Serif Display", Georgia, serif !important;
             font-size: 21px !important;
-            line-height: 1 !important;
-            height: 36px !important;
+            line-height: 25px !important;
+            height: 25px !important;
             display: flex !important;
             align-items: center !important;
             letter-spacing: 1.2px !important;
             color: var(--navy) !important;
             margin: 0 !important;
-            padding: 0 !important;
+            padding: 0 0 0 12px !important;
             white-space: nowrap !important;
         }}
 
-        /* Tombol ikon pensil & kertas (36x36, solid biru, icon cream 15px) */
+        /* Tombol panjang Percakapan baru dengan ikon pensil-kertas (Solid Biru, rata kiri) */
         div[class*="st-key-new_chat_btn"] {{
-            display: flex !important;
-            justify-content: flex-end !important;
+            margin: 0 0 10px 0 !important;
+            padding: 0 !important;
         }}
 
         div[class*="st-key-new_chat_btn"] button {{
-            width: 36px !important;
-            min-width: 36px !important;
-            max-width: 36px !important;
+            width: 100% !important;
             height: 36px !important;
             min-height: 36px !important;
-            max-height: 36px !important;
-            padding: 0 !important;
+            padding: 8px 12px !important;
             border-radius: 8px !important;
             background-color: var(--navy) !important;
+            border: 1px solid var(--navy) !important;
+            color: var(--cream) !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: flex-start !important;
+            text-align: left !important;
+            gap: 8px !important;
+            box-shadow: none !important;
+        }}
+
+        div[class*="st-key-new_chat_btn"] button > div {{
+            display: inline-flex !important;
+            justify-content: flex-start !important;
+            text-align: left !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }}
+
+        div[class*="st-key-new_chat_btn"] button::before {{
+            content: "" !important;
+            width: 15px !important;
+            height: 15px !important;
+            flex: 0 0 15px !important;
             background-image: url("{PENCIL_SQUARE_DATA_URI}") !important;
             background-repeat: no-repeat !important;
-            background-position: center center !important;
+            background-position: center !important;
             background-size: 15px 15px !important;
-            border: 1px solid var(--navy) !important;
-            color: transparent !important;
-            box-shadow: none !important;
+            display: inline-block !important;
+        }}
+
+        div[class*="st-key-new_chat_btn"] button p {{
+            color: var(--cream) !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            line-height: 18px !important;
+            margin: 0 !important;
         }}
 
         div[class*="st-key-new_chat_btn"] button:hover,
@@ -548,9 +580,11 @@ def inject_styles() -> None:
             display: none !important;
         }}
 
-        /* Toolbar row inside composer: exact h=36, full width, flush L/R (= 16px pad) */
+        /* Toolbar row inside composer: exact h=36, full width, never wrap on mobile */
         div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] {{
             display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
             width: 100% !important;
             align-items: center !important;
             justify-content: space-between !important;
@@ -754,6 +788,10 @@ def inject_styles() -> None:
         }}
 
         div[class*="st-key-starter_"] button > div {{
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            justify-content: flex-start !important;
             padding: 0 !important;
             margin: 0 !important;
             width: 100% !important;
@@ -1039,9 +1077,244 @@ def inject_styles() -> None:
             border-radius: 8px !important;
         }}
 
+        .legalia-mobile-menu-btn {{
+            display: none !important;
+        }}
+
         @media (max-width: 768px) {{
+            /* Pastikan stHeader aktif (transparan, tinggi 0) agar tombol native tetap ada di DOM */
+            [data-testid="stHeader"] {{
+                display: block !important;
+                background: transparent !important;
+                height: 0 !important;
+                min-height: 0 !important;
+                overflow: visible !important;
+                z-index: 101 !important;
+            }}
+
+            /* Navbar mobile: tampil di New Chat (tanpa border) & Active Chat (dengan border) */
+            .legalia-mobile-menu-btn {{
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                position: fixed !important;
+                top: 10px !important;
+                left: 16px !important;
+                width: 36px !important;
+                height: 36px !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: transparent !important;
+                border: none !important;
+                cursor: pointer !important;
+                z-index: 105 !important;
+            }}
+
+            .block-container,
+            [data-testid="stMainBlockContainer"] {{
+                padding: 16px 16px 24px 16px !important;
+            }}
+
+            [data-testid="stMainBlockContainer"]:has(.legalia-topbar--bordered) {{
+                padding: 68px 16px 24px 16px !important;
+            }}
+
+            [data-testid="stMain"]:has(.legalia-welcome) {{
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: center !important;
+                align-items: center !important;
+                min-height: 100dvh !important;
+                height: 100dvh !important;
+            }}
+
+            [data-testid="stMainBlockContainer"]:has(.legalia-welcome) {{
+                width: 100% !important;
+                max-width: 100% !important;
+                min-height: auto !important;
+                height: auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: center !important;
+                align-items: center !important;
+                padding: 16px !important;
+                margin: auto 0 !important;
+                box-sizing: border-box !important;
+            }}
+
+            [data-testid="stMainBlockContainer"]:has(.legalia-welcome) > div,
+            [data-testid="stMainBlockContainer"]:has(.legalia-welcome) > div > [data-testid="stVerticalBlock"],
+            [data-testid="stMainBlockContainer"]:has(.legalia-welcome) [data-testid="stElementContainer"],
+            [data-testid="stMainBlockContainer"]:has(.legalia-welcome) [data-testid="stMarkdownContainer"] {{
+                width: 100% !important;
+                max-width: 100% !important;
+                gap: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }}
+
+            [data-testid="stElementContainer"]:has(.legalia-mobile-menu-btn) {{
+                height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }}
+
+            .legalia-welcome {{
+                margin: 0 0 10px 0 !important;
+                width: 100% !important;
+            }}
+
+            .legalia-eyebrow {{
+                margin: 0 0 10px 0 !important;
+            }}
+
+            .legalia-wordmark {{
+                margin: 0 0 10px 0 !important;
+            }}
+
+            /* Sembunyikan kartu prompt statis & wrapper gap-nya di mobile */
+            div[class*="st-key-starter_grid"],
+            [data-testid="stElementContainer"]:has(div[class*="st-key-starter_grid"]) {{
+                display: none !important;
+                height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }}
+
+            div[class*="st-key-composer_shell"] {{
+                margin: 0 0 10px 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }}
+
+            .legalia-disclaimer {{
+                margin: 0 !important;
+                width: 100% !important;
+                text-align: center !important;
+            }}
+
+            /* Pastikan tombol Lampirkan & Kirim tetap sejajar 1 baris di mobile */
+            div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:first-child {{
+                width: auto !important;
+                min-width: 0 !important;
+                flex: 1 1 auto !important;
+            }}
+
+            div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:last-child {{
+                width: 36px !important;
+                min-width: 36px !important;
+                flex: 0 0 36px !important;
+            }}
+
+            div[class*="st-key-composer_shell"] textarea::placeholder {{
+                white-space: normal !important;
+            }}
+
+            /* Topbar mobile + ruang kiri untuk ikon buka sidebar tanpa border */
             .legalia-topbar {{
                 left: 0 !important;
+                height: 56px !important;
+                padding: 0 16px 0 56px !important;
+            }}
+
+            .legalia-topbar-note {{
+                display: none !important;
+            }}
+
+            /* Ikon buka sidebar di kiri navbar (tanpa kotak border) */
+            [data-testid="collapsedControl"],
+            [data-testid="stSidebarCollapsedControl"] {{
+                position: fixed !important;
+                top: 10px !important;
+                left: 16px !important;
+                z-index: 101 !important;
+                background: transparent !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }}
+
+            [data-testid="collapsedControl"] button,
+            [data-testid="stSidebarCollapsedControl"] button {{
+                width: 36px !important;
+                height: 36px !important;
+                min-width: 36px !important;
+                min-height: 36px !important;
+                padding: 0 !important;
+                background-color: transparent !important;
+                background-image: url("{LIST_ICON_DATA_URI}") !important;
+                background-repeat: no-repeat !important;
+                background-position: center !important;
+                background-size: 18px 18px !important;
+                border: none !important;
+                box-shadow: none !important;
+                outline: none !important;
+            }}
+
+            [data-testid="collapsedControl"] button svg,
+            [data-testid="stSidebarCollapsedControl"] button svg {{
+                display: none !important;
+            }}
+
+            /* Ikon tutup sidebar di kanan drawer (tanpa kotak border) */
+            [data-testid="stSidebarHeader"] {{
+                display: flex !important;
+                justify-content: flex-end !important;
+                padding: 0 !important;
+                margin: 0 0 -36px 0 !important;
+                height: 36px !important;
+                min-height: 36px !important;
+                position: relative !important;
+                z-index: 102 !important;
+            }}
+
+            [data-testid="stSidebarCollapseButton"] {{
+                display: flex !important;
+            }}
+
+            [data-testid="stSidebarCollapseButton"] button {{
+                width: 36px !important;
+                height: 36px !important;
+                min-width: 36px !important;
+                min-height: 36px !important;
+                padding: 0 !important;
+                background-color: transparent !important;
+                background-image: url("{CLOSE_X_DATA_URI}") !important;
+                background-repeat: no-repeat !important;
+                background-position: center !important;
+                background-size: 16px 16px !important;
+                border: none !important;
+                box-shadow: none !important;
+                outline: none !important;
+            }}
+
+            [data-testid="stSidebarCollapseButton"] button svg {{
+                display: none !important;
+            }}
+
+            .legalia-wordmark {{
+                font-size: 38px !important;
+                line-height: 44px !important;
+            }}
+
+            .legalia-subtitle {{
+                font-size: 14px !important;
+                line-height: 20px !important;
+            }}
+
+            .legalia-user-bubble {{
+                max-width: 84% !important;
+                font-size: 13px !important;
+            }}
+
+            .legalia-ai-head {{
+                gap: 10px !important;
+            }}
+
+            .legalia-sources,
+            div[class*="st-key-download_"] {{
+                margin-left: 42px !important;
             }}
         }}
         </style>
@@ -1203,13 +1476,11 @@ def render_download_button(content: str, sources: list[dict], key: str) -> None:
 
 def render_sidebar() -> None:
     with st.sidebar:
-        brand_col, icon_col = st.columns([0.78, 0.22], vertical_alignment="center")
-        with brand_col:
-            st.markdown('<div class="legalia-sb-brand">LEGALIA</div>', unsafe_allow_html=True)
-        with icon_col:
-            if st.button("", key="new_chat_btn", help="Mulai percakapan baru"):
-                _create_new_conversation()
-                st.rerun()
+        st.markdown('<div class="legalia-sb-brand">LEGALIA</div>', unsafe_allow_html=True)
+
+        if st.button("Percakapan baru", key="new_chat_btn", use_container_width=True):
+            _create_new_conversation()
+            st.rerun()
 
         st.markdown('<div class="legalia-sb-section">Terbaru</div>', unsafe_allow_html=True)
 
@@ -1295,6 +1566,22 @@ def _bind_enter_to_submit() -> None:
         <script>
         (function() {
             const doc = window.parent.document;
+            if (window.parent.innerWidth >= 769) {
+                const expandBtn = doc.querySelector('[data-testid="collapsedControl"] button, [data-testid="stSidebarCollapsedControl"] button');
+                if (expandBtn) expandBtn.click();
+            }
+            function bindMobileMenu() {
+                const menuBtn = doc.getElementById("legalia-mobile-menu-btn");
+                if (!menuBtn || menuBtn.dataset.bound === "1") return;
+                menuBtn.dataset.bound = "1";
+                menuBtn.addEventListener("click", function() {
+                    const nativeBtn = doc.querySelector('[data-testid="collapsedControl"] button, [data-testid="stSidebarCollapsedControl"] button');
+                    if (nativeBtn) nativeBtn.click();
+                });
+            }
+            bindMobileMenu();
+            setTimeout(bindMobileMenu, 150);
+            setTimeout(bindMobileMenu, 400);
             function attach() {
                 const ta = doc.querySelector('div[class*="st-key-composer_shell"] textarea');
                 if (!ta || ta.dataset.legaliaEnterBound === "1") return;
@@ -1442,7 +1729,16 @@ def main() -> None:
     user_prompt: str | None = None
     pending_gen = st.session_state.get("pending_generation")
 
+    mobile_menu_html = (
+        '<button id="legalia-mobile-menu-btn" class="legalia-mobile-menu-btn" aria-label="Buka menu">'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="#1B4965" viewBox="0 0 256 256">'
+        '<path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/>'
+        "</svg>"
+        "</button>"
+    )
+
     if not history and not pending_gen:
+        st.markdown(mobile_menu_html, unsafe_allow_html=True)
         st.markdown(
             '<div class="legalia-welcome">'
             '<div class="legalia-eyebrow">LEGAL DESK · BANTUAN HUKUM AWAL</div>'
@@ -1468,12 +1764,13 @@ def main() -> None:
                         st.rerun()
 
         st.markdown(
-            '<div class="legalia-disclaimer" style="margin-top: 20px;">'
+            '<div class="legalia-disclaimer">'
             "Untuk UMKM, startup, dan freelancer. Hindari membagikan NIK, NPWP, atau data sensitif lainnya."
             "</div>",
             unsafe_allow_html=True,
         )
     else:
+        st.markdown(mobile_menu_html, unsafe_allow_html=True)
         st.markdown(
             f'<div class="legalia-topbar legalia-topbar--bordered">'
             f'<div class="legalia-topbar-title">{html.escape(active_title)}</div>'
