@@ -1,9 +1,13 @@
 .env
+.streamlit/secrets.toml
 __pycache__/
 *.py[cod]
 *$py.class
 .venv/
 venv/
 chroma_db/
+corpus/
+worksheet.pdf
+*.figcraft
 .DS_Store
 Thumbs.db
