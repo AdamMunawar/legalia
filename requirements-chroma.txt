@@ -1,0 +1,7 @@
+# Dependensi opsional untuk Vector RAG lokal dengan ChromaDB (scripts/ingest.py)
+-r requirements.txt
+langchain>=0.3.0
+langchain-community>=0.3.0
+langchain-text-splitters>=0.3.0
+langchain-chroma>=0.1.4
+chromadb>=0.5.0

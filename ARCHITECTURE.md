@@ -51,7 +51,7 @@ LangChain Prompt Assembly
    (SystemMessage + Konteks RAG/Dokumen + Riwayat Chat + Input User)
    │
    ▼
-Google Gemini LLM (gemini-2.5-flash / 2.0-flash)
+Google Gemini LLM (gemini-3.5-flash-lite)
    │
    ▼
 Output ke Pengguna
@@ -68,7 +68,7 @@ Pemilihan teknologi difokuskan pada kemudahan pengembangan, biaya gratis (*free-
 | :--- | :--- | :--- | :--- |
 | **Bahasa Pemrograman** | **Python** (3.10+) | — | Ekosistem AI, NLP, dan *data science* paling lengkap serta selaras dengan `chatbot.py`. |
 | **Frontend / UI** | **Streamlit** | Gradio | Sudah digunakan pada starter code; mendukung komponen chat (`st.chat_input`, `st.chat_message`), manajemen sesi (`st.session_state`), upload draf (`st.file_uploader`), dan unduh dokumen (`st.download_button`). |
-| **LLM (Model AI)** | **Google Gemini** (`gemini-2.5-flash` / `2.0-flash`) | **Groq** (`llama-3.3-70b`) sebagai *fallback* | Sudah terintegrasi via `langchain-google-genai`; respons cepat, tersedia *free tier*, dan jendela konteks besar untuk menelaah draf kontrak. |
+| **LLM (Model AI)** | **Google Gemini** (`gemini-3.5-flash-lite`) | **Groq** (`llama-3.3-70b`) sebagai *fallback* | Sudah terintegrasi via `langchain-google-genai`; respons cepat, tersedia *free tier*, dan jendela konteks besar untuk menelaah draf kontrak. |
 | **Orchestration** | **LangChain** (`langchain`, `langchain-google-genai`, `langchain-community`, `langchain-text-splitters`) | LlamaIndex | Sudah ada di `chatbot.py`; mempermudah penyusunan *pipeline* RAG, *prompt template*, dan *intent routing*. |
 | **Embedding Model** | **GoogleGenerativeAIEmbeddings** (`models/text-embedding-004`) | **HuggingFace** (`intfloat/multilingual-e5-small`) | Menggunakan API key yang sama dengan Gemini sehingga tidak membebani RAM lokal. Alternatif HuggingFace cocok jika ingin *embedding* 100% lokal tanpa batas kuota API. |
 | **Vector Database** | **ChromaDB** (`langchain-chroma`) | **FAISS** (`faiss-cpu`) | Ringan, tersimpan lokal di folder `./chroma_db` tanpa perlu Docker/server terpisah, dan mendukung *metadata filtering* (mis. filter per peraturan atau tahun). |
