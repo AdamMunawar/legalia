@@ -8,5 +8,6 @@ venv/
 chroma_db/
 corpus/
 worksheet.pdf
+*.figcraft
 .DS_Store
 Thumbs.db

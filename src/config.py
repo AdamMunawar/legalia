@@ -20,7 +20,8 @@ load_dotenv(BASE_DIR / ".env")
 
 
 def get_setting(name: str, default: str = "") -> str:
-    """Membaca konfigurasi dari environment variable lalu fallback ke st.secrets."""
+    """Membaca konfigurasi dari .env / environment variable lalu fallback ke st.secrets."""
+    load_dotenv(BASE_DIR / ".env", override=True)
     value = os.getenv(name)
     if value is not None and value != "":
         return str(value)
