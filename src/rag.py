@@ -408,6 +408,39 @@ def build_sources_context(sources: list[dict]) -> str:
     return json.dumps(numbered, ensure_ascii=False)
 
 
+def summarize_conversation_turns(
+    prior_summary: str,
+    dropped_messages: list[BaseMessage],
+    model: str = LLM_MODEL,
+    api_key: str = GEMINI_API_KEY,
+) -> str:
+    """Meringkas percakapan lama secara ringkas untuk menjaga konteks jangka panjang."""
+    if not dropped_messages or not api_key:
+        return prior_summary
+    transcript_lines: list[str] = []
+    for msg in dropped_messages:
+        role = "Pengguna" if isinstance(msg, HumanMessage) else "LEGALIA"
+        text = extract_answer_text(msg.content).strip()
+        if text:
+            transcript_lines.append(f"{role}: {text[:600]}")
+    if not transcript_lines:
+        return prior_summary
+
+    prompt = (
+        "Perbarui ringkasan konteks percakapan hukum berikut dalam 3-5 kalimat bahasa Indonesia yang padat dan faktual. "
+        "Pertahankan fakta penting (pihak, nominal, tanggal, dokumen, jenis masalah, dan langkah yang sudah dibahas). "
+        "Tulis ringkasan saja tanpa pembukaan.\n\n"
+        f"Ringkasan sebelumnya:\n{prior_summary or '(belum ada)'}\n\n"
+        "Percakapan tambahan:\n" + "\n".join(transcript_lines)
+    )
+    try:
+        response = invoke_llm_with_fallback([HumanMessage(content=prompt)], model=model, api_key=api_key)
+        summary = extract_answer_text(response.content).strip()
+        return summary or prior_summary
+    except Exception:
+        return prior_summary
+
+
 def generate_response(
     user_query: str,
     chat_history: list[BaseMessage],
@@ -421,6 +454,7 @@ def generate_response(
     web_search_query: str = "",
     serpapi_key: str = "",
     top_k: int = RETRIEVER_TOP_K,
+    conversation_summary: str = "",
 ) -> tuple[str, list[dict]]:
     """Menghasilkan jawaban LEGALIA dengan konteks RAG hybrid, dokumen unggahan, dan rujukan LBH."""
     recent_user_turns = [
@@ -476,6 +510,10 @@ def generate_response(
     system_parts.append(
         f"KONTEKS SESI:\nTanggal: {date.today()}\nLokasi / yurisdiksi pengguna: {location or 'belum diketahui'}"
     )
+    if conversation_summary.strip():
+        system_parts.append(
+            f"RINGKASAN KONTEKS PERCAKAPAN SEBELUMNYA:\n{conversation_summary.strip()}"
+        )
     if not sources:
         system_parts.append(
             "CATATAN SISTEM: Tidak ada sumber korpus atau dokumen yang cocok ditemukan. "
