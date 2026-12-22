@@ -67,33 +67,90 @@ legalia/
 
 ## Cara Menjalankan (Lokal)
 
-1. **Buat dan aktifkan virtual environment**:
-   ```bash
-   python -m venv .venv
-   # Windows PowerShell:
-   .venv\Scripts\Activate.ps1
-   ```
+### Windows PowerShell
 
-2. **Install dependensi**:
-   ```bash
-   pip install -r requirements.txt
-   ```
-   *(Opsional, untuk Vector RAG lokal dengan ChromaDB)*:
-   ```bash
-   pip install -r requirements-chroma.txt
-   python scripts/ingest.py --include-corpus
-   ```
+Jalankan perintah berikut dari folder proyek:
 
-3. **Konfigurasi API Key**:
-   Salin `.env.example` menjadi `.env` dan isi `GEMINI_API_KEY`:
-   ```bash
-   cp .env.example .env
-   ```
+```powershell
+py -3.13 -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+notepad .env
+streamlit run app.py
+```
 
-4. **Jalankan Aplikasi Streamlit**:
-   ```bash
-   streamlit run app.py
-   ```
+Jika `.env` sudah ada, lewati `Copy-Item` agar konfigurasi/API key yang lama tidak tertimpa.
+Di dalam `.env`, isi minimal:
+
+```dotenv
+GEMINI_API_KEY=ISI_KEY_GEMINI_ANDA
+LEGALIA_LLM_MODEL=gemini-3.5-flash-lite
+```
+
+Setelah Streamlit berjalan, buka [http://localhost:8501](http://localhost:8501). Jangan commit
+`.env` karena file tersebut berisi API key dan sudah diabaikan oleh Git.
+
+### macOS/Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+cp .env.example .env
+nano .env
+streamlit run app.py
+```
+
+### Vector RAG lokal dengan ChromaDB (opsional)
+
+Untuk mengaktifkan index vektor lokal, pasang dependensi tambahan lalu jalankan ingest:
+
+```bash
+python -m pip install -r requirements-chroma.txt
+python scripts/ingest.py --include-corpus
+streamlit run app.py
+```
+
+Tanpa langkah ini, aplikasi tetap dapat menggunakan korpus bundel atau korpus lokal yang tersedia.
+
+## Panduan Penggunaan Lokal
+
+1. Pilih mode layanan yang sesuai di sidebar, lalu isi lokasi/yurisdiksi bila relevan.
+2. Tulis pertanyaan dengan kronologi, pihak yang terlibat, dan hasil yang diharapkan. Jangan masukkan NIK,
+   kata sandi, atau data sensitif yang tidak diperlukan.
+3. Untuk meninjau kontrak atau dokumen, unggah file melalui sidebar. Format yang didukung: `PDF`, `DOCX`,
+   `TXT`, `MD`, `CSV`, `JSON`, dan `HTML`.
+4. Aktifkan pencarian web resmi hanya jika `SERPAPI_API_KEY` sudah diisi; pencarian dibatasi ke domain
+   pemerintah `.go.id`.
+5. Periksa sumber `[S1]`, `[S2]`, dan seterusnya pada jawaban. Jawaban dapat diunduh sebagai `.docx` atau
+   `.txt` dari tombol unduh yang tersedia.
+
+### Restart aplikasi lokal
+
+Di terminal Streamlit, tekan `Ctrl+C`, lalu jalankan kembali:
+
+```powershell
+streamlit run app.py
+```
+
+Jika port `8501` sedang dipakai proses lain, gunakan port alternatif:
+
+```powershell
+streamlit run app.py --server.port 8502
+```
+
+Kemudian buka [http://localhost:8502](http://localhost:8502).
+
+### Troubleshooting singkat
+
+- **API key belum ditemukan**: pastikan file `.env` berada di root proyek dan berisi `GEMINI_API_KEY`.
+- **Model `404 NOT_FOUND`**: gunakan `LEGALIA_LLM_MODEL=gemini-3.5-flash-lite`, lalu restart Streamlit.
+- **Jawaban gagal dibuat**: periksa koneksi internet, API key, kuota Gemini, dan detail teknis yang tampil di bawah pesan error.
+- **PDF hasil scan tidak terbaca**: lakukan OCR terlebih dahulu; aplikasi hanya dapat mengekstrak teks yang tersedia.
 
 ---
 
@@ -108,7 +165,7 @@ legalia/
 4. Di menu **Advanced settings → Secrets**, tempel isi dari `.streamlit/secrets.toml.example` dengan API key asli:
    ```toml
    GEMINI_API_KEY = "ISI_KEY_GEMINI_ANDA"
-   LEGALIA_LLM_MODEL = "gemini-2.5-flash"
+   LEGALIA_LLM_MODEL = "gemini-3.5-flash-lite"
    SERPAPI_API_KEY = ""
    ```
 5. Klik **Deploy**. Bundel korpus hukum `data/corpus_bundle.jsonl.gz` (4,74 MB) otomatis termuat sehingga 61 dokumen hukum langsung aktif tanpa setup database eksternal.

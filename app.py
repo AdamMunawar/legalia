@@ -298,11 +298,16 @@ def main() -> None:
         history.append(AIMessage(content=reply))
         msg_sources.append(sources)
         st.rerun()
-    except Exception:
+    except Exception as exc:
+        # Tampilkan diagnosis ringkas tanpa pernah membeberkan API key.
+        detail = str(exc).strip() or type(exc).__name__
+        if api_key:
+            detail = detail.replace(api_key, "[API key disensor]")
         st.error(
             "Jawaban belum berhasil dibuat. Periksa API key, nama model, koneksi internet, "
             "dan kuota, lalu kirim ulang. Percakapan sebelumnya tetap tersedia."
         )
+        st.caption(f"Detail teknis: {type(exc).__name__}: {detail[:600]}")
 
 
 if __name__ == "__main__":
