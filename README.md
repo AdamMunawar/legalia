@@ -10,16 +10,17 @@ Dokumentasi rancangan:
 
 ## Fitur Utama
 
-- **5 Mode Layanan Hukum**: Pemetaan masalah & kronologi, Penelusuran dasar hukum, Drafting & review kontrak, Perizinan & kekayaan intelektual, serta Dokumen advokasi & rujukan.
+- **Antarmuka Bersih & Responsif (Desktop & Mobile)**: Desain duotone (`#FAF9F6` & `#1B4965`) dengan `DM Serif Display` untuk identitas `LEGALIA` dan `Inter` untuk teks, sidebar permanen di desktop, serta *drawer* navigasi di mobile.
+- **Riwayat Percakapan Sesi & Judul Otomatis**: Menyimpan beberapa percakapan selama sesi browser (`st.session_state`) tanpa perlu login, lengkap dengan tombol **Percakapan baru** dan pembuatan judul otomatis **4 kata** dari pertanyaan pertama.
+- **Rolling Summary Ringan**: Percakapan panjang di luar jendela aktif 10 pesan terakhir diringkas otomatis (`summarize_conversation_turns`) agar konteks awal tetap terjaga.
 - **Hybrid RAG Pipeline**:
   - **ChromaDB (Vector RAG)** jika `chroma_db/` sudah di-index dan `requirements-chroma.txt` terpasang.
   - **Bundel Korpus Terkompresi (`data/corpus_bundle.jsonl.gz`, 4,74 MB)** untuk deployment Streamlit Cloud (61 dokumen aktif, 15.095 halaman, tanpa biaya API embedding).
   - **Korpus Hukum Lokal (`corpus/processed/`)** saat dijalankan di lingkungan kurasi lokal.
-- **Sitasi Terverifikasi & Anti-Halusinasi**: Referensi berformat `[S1]`, `[S2]`, dst. lengkap dengan nama sumber, halaman/bagian, catatan status berlaku/OCR, dan tautan sumber resmi.
-- **Unggah & Telaah Dokumen Pendukung**: Mendukung `PDF`, `DOCX`, `TXT`, `MD`, `CSV`, `JSON`, dan `HTML` dengan validasi ukuran (10 MB), batas halaman (150), serta deteksi halaman PDF hasil scan yang belum di-OCR.
-- **Pencarian Web Resmi Opsional (`.go.id`)**: Terbatas pada domain pemerintah melalui SerpAPI bila diaktifkan.
-- **Rujukan LBH & Direktori Resmi**: Terintegrasi dengan `data/structured/lbh_directory.csv` serta tautan langsung ke JDIHN, Peraturan.go.id, OSS, DJKI, BPHN, dan Mahkamah Agung.
-- **Ekspor Draf & Perlindungan Pengguna**: Unduh jawaban/draf sebagai `.docx` (atau `.txt` bila `python-docx` belum terpasang), pengingat penyamaran data sensitif, disclaimer, dan perlindungan *prompt injection*.
+- **Sitasi Sumber Ringkas & Ekspor Draf**: Sumber rujukan RAG ditampilkan ringkas sebagai chip nama dokumen unik, disertai tombol unduh jawaban/draf dalam format `.docx` (atau `.txt` bila `python-docx` belum terpasang).
+- **Unggah Dokumen Langsung di Input**: Tombol **`+ Lampirkan dokumen`** terintegrasi di dalam kotak pesan — mendukung `PDF`, `DOCX`, `TXT`, `MD`, `CSV`, `JSON`, dan `HTML` (maks. 10 MB, 150 halaman).
+- **Pengalaman Chat & Rate Limit**: Mendukung *Enter* untuk kirim (`Shift+Enter` untuk baris baru), kotak teks melebar otomatis hingga 4 baris, animasi jawaban kata per kata dengan rendering Markdown (`markdown-it-py`), indikator loading, serta *rate limit* per sesi (jeda 4 detik, maks. 20 pesan/10 menit).
+- **Keamanan & Perlindungan Pengguna**: Konfigurasi API key dibaca dari `.env` atau `st.secrets` (tidak ditampilkan di UI), pengingat penyamaran data sensitif, disclaimer hukum, dan perlindungan *prompt injection*.
 
 ---
 
@@ -119,15 +120,11 @@ Tanpa langkah ini, aplikasi tetap dapat menggunakan korpus bundel atau korpus lo
 
 ## Panduan Penggunaan Lokal
 
-1. Pilih mode layanan yang sesuai di sidebar, lalu isi lokasi/yurisdiksi bila relevan.
-2. Tulis pertanyaan dengan kronologi, pihak yang terlibat, dan hasil yang diharapkan. Jangan masukkan NIK,
-   kata sandi, atau data sensitif yang tidak diperlukan.
-3. Untuk meninjau kontrak atau dokumen, unggah file melalui sidebar. Format yang didukung: `PDF`, `DOCX`,
-   `TXT`, `MD`, `CSV`, `JSON`, dan `HTML`.
-4. Aktifkan pencarian web resmi hanya jika `SERPAPI_API_KEY` sudah diisi; pencarian dibatasi ke domain
-   pemerintah `.go.id`.
-5. Periksa sumber `[S1]`, `[S2]`, dan seterusnya pada jawaban. Jawaban dapat diunduh sebagai `.docx` atau
-   `.txt` dari tombol unduh yang tersedia.
+1. Pastikan `GEMINI_API_KEY` sudah diisi di file `.env` (perubahan `.env` otomatis terbaca).
+2. Di layar awal (*New Chat*), pilih salah satu kartu contoh pertanyaan (desktop) atau tulis langsung persoalan hukum Anda beserta kronologi dan pihak terkait, lalu tekan **`Enter`** (gunakan **`Shift+Enter`** untuk baris baru). Hindari memasukkan NIK, kata sandi, atau data sensitif.
+3. Untuk meninjau kontrak atau dokumen pendukung, klik **`+ Lampirkan dokumen`** di dalam kotak input (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`, `JSON`, `HTML`).
+4. Periksa chip **`Sumber:`** di bawah jawaban untuk melihat daftar dokumen rujukan, atau klik **`Unduh draf (.docx)`** untuk menyimpan hasilnya.
+5. Gunakan tombol **`Percakapan baru`** di sidebar (atau daftar **`Terbaru`**) untuk memulai dan berpindah antar percakapan dalam sesi yang sama.
 
 ### Restart aplikasi lokal
 
@@ -147,10 +144,10 @@ Kemudian buka [http://localhost:8502](http://localhost:8502).
 
 ### Troubleshooting singkat
 
-- **API key belum ditemukan**: pastikan file `.env` berada di root proyek dan berisi `GEMINI_API_KEY`.
-- **Model `404 NOT_FOUND`**: gunakan `LEGALIA_LLM_MODEL=gemini-3.5-flash-lite`, lalu restart Streamlit.
+- **API key belum ditemukan**: pastikan file `.env` berada di root proyek dan berisi `GEMINI_API_KEY` (atau isi di Streamlit Secrets saat deploy).
+- **Model `404 NOT_FOUND`**: gunakan `LEGALIA_LLM_MODEL=gemini-3.5-flash-lite`.
 - **Model `503 UNAVAILABLE` / sedang padat**: aplikasi otomatis mencoba `gemini-3.1-flash-lite` sebagai model cadangan.
-- **Jawaban gagal dibuat**: periksa koneksi internet, API key, kuota Gemini, dan detail teknis yang tampil di bawah pesan error.
+- **Rate limit sesi aktif**: tunggu 4 detik antar pesan (atau beberapa menit jika mencapai batas 20 pesan/10 menit).
 - **PDF hasil scan tidak terbaca**: lakukan OCR terlebih dahulu; aplikasi hanya dapat mengekstrak teks yang tersedia.
 
 ---
