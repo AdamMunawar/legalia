@@ -467,7 +467,18 @@ def generate_response(
     sources: list[dict] = []
 
     if uploaded_chunks:
-        sources.extend(retrieve_lexical(retrieval_query, uploaded_chunks, limit=min(4, top_k)))
+        upload_limit = min(6, max(4, top_k))
+        matched = retrieve_lexical(retrieval_query, uploaded_chunks, limit=upload_limit)
+        # Pastikan dokumen unggahan tetap terbaca meskipun pertanyaan pengguna bersifat umum (mis. "ini aman ga")
+        seen_keys = {(c.get("source"), c.get("page"), c.get("chunk_id")) for c in matched}
+        for chunk in uploaded_chunks:
+            if len(matched) >= upload_limit:
+                break
+            chunk_key = (chunk.get("source"), chunk.get("page"), chunk.get("chunk_id"))
+            if chunk_key not in seen_keys:
+                matched.append(chunk)
+                seen_keys.add(chunk_key)
+        sources.extend(matched)
     elif uploaded_doc_text.strip():
         sources.append(
             {

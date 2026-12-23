@@ -149,6 +149,24 @@ def inject_styles() -> None:
             display: none !important;
         }}
 
+        /* Jangan redupkan riwayat chat & sidebar yang sedang aktif saat rerun */
+        [data-stale="true"] {{
+            opacity: 1 !important;
+            transition: opacity 150ms ease !important;
+        }}
+
+        /* Hapus HANYA elemen transisi lama (welcome, starter cards, dan composer/upload lama) */
+        [data-stale="true"]:has(.legalia-welcome),
+        [data-stale="true"]:has(div[class*="st-key-starter_grid"]),
+        [data-stale="true"]:has(div[class*="st-key-composer_shell"]),
+        [data-stale="true"]:has([data-testid="stTextArea"]),
+        [data-stale="true"]:has([data-testid="stFileUploader"]),
+        div[class*="st-key-composer_shell"][data-stale="true"],
+        [data-testid="stTextArea"][data-stale="true"],
+        [data-testid="stFileUploader"][data-stale="true"] {{
+            display: none !important;
+        }}
+
         /* Full-page plain loader: bg cream polos + spinner berputar di tengah layar */
         .legalia-page-loader {{
             position: fixed !important;
@@ -220,10 +238,19 @@ def inject_styles() -> None:
             margin: 0 auto !important;
         }}
 
-        /* Saat Active Chat (ada topbar 64px), beri ruang atas 80px */
+        /* Saat Active Chat (ada topbar 64px), rapatkan jarak bubble pertama ke navbar */
         .legalia-has-topbar + div,
         [data-testid="stMainBlockContainer"]:has(.legalia-topbar--bordered) {{
-            padding: 80px 32px 28px 32px !important;
+            padding: 68px 32px 28px 32px !important;
+        }}
+
+        [data-testid="stElementContainer"]:has(#legalia-mobile-menu-btn),
+        [data-testid="stElementContainer"]:has(.legalia-topbar) {{
+            height: 0 !important;
+            min-height: 0 !important;
+            margin: 0 0 -16px 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
         }}
 
         /* Saat New Chat (tanpa navbar), pusatkan vertikal dalam 100dvh tanpa terpotong */
@@ -547,8 +574,9 @@ def inject_styles() -> None:
             margin: 0 !important;
         }}
 
-        /* === COMPOSER BOX (exact FigCraft: max-width=720, h~103, pad=16, gap=16, r=12, sw=1) === */
+        /* === COMPOSER BOX (exact FigCraft: max-width=720, pad=16, gap=16, r=12, sw=1) === */
         div[class*="st-key-composer_shell"] {{
+            position: relative !important;
             max-width: 720px !important;
             margin: 0 auto 24px auto !important;
             background-color: var(--cream) !important;
@@ -611,75 +639,93 @@ def inject_styles() -> None:
             display: none !important;
         }}
 
-        /* Toolbar row inside composer: exact h=36, full width, never wrap on mobile */
-        div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] {{
+        /* Toolbar row inside composer: sejajar bawah, tombol kirim tetap di pojok kanan (16px dari border) */
+        div[class*="st-key-composer_shell"] > div > [data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] {{
             display: flex !important;
             flex-direction: row !important;
             flex-wrap: nowrap !important;
             width: 100% !important;
-            align-items: center !important;
+            align-items: flex-end !important;
             justify-content: space-between !important;
-            height: 36px !important;
+            min-height: 36px !important;
+            height: auto !important;
             gap: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
         }}
 
-        div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:first-child {{
+        div[class*="st-key-composer_shell"] > div > [data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:first-child {{
             display: flex !important;
-            align-items: center !important;
+            align-items: flex-end !important;
             justify-content: flex-start !important;
             flex: 1 1 auto !important;
+            min-width: 0 !important;
             padding: 0 !important;
             margin: 0 !important;
         }}
 
-        div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:last-child {{
+        div[class*="st-key-composer_shell"] > div > [data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:last-child {{
             display: flex !important;
-            align-items: center !important;
+            align-items: flex-end !important;
             justify-content: flex-end !important;
             flex: 0 0 36px !important;
             width: 36px !important;
+            max-width: 36px !important;
             padding: 0 !important;
             margin: 0 !important;
         }}
 
-        div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] [data-testid="stElementContainer"],
-        div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] [data-testid="stPopover"] {{
+        div[class*="st-key-composer_shell"] > div > [data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] [data-testid="stElementContainer"],
+        div[class*="st-key-composer_shell"] > div > [data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] [data-testid="stPopover"] {{
             display: flex !important;
-            align-items: center !important;
+            align-items: flex-end !important;
             padding: 0 !important;
             margin: 0 !important;
-            width: auto !important;
+            width: 100% !important;
         }}
 
+        /* Tombol kirim (36x36 solid biru, arrow-up cream 15px) — dikunci absolut 16px dari kanan & bawah */
         div[class*="st-key-send_btn"] {{
-            display: flex !important;
-            justify-content: flex-end !important;
+            position: absolute !important;
+            right: 16px !important;
+            bottom: 16px !important;
             width: 36px !important;
+            height: 36px !important;
             margin: 0 !important;
             padding: 0 !important;
+            z-index: 5 !important;
         }}
 
-        /* === DIRECT UPLOAD BUTTON (+ Lampirkan dokumen) dari st.file_uploader === */
+        /* === DIRECT UPLOAD BUTTON (+ ikon 36x36) dikunci tepat 36px sejajar bawah tombol kirim === */
         div[class*="st-key-composer_shell"] [data-testid="stFileUploader"],
         div[class*="st-key-composer_shell"] [data-testid="stFileUploader"] > div,
         div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"],
-        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] > div {{
-            width: auto !important;
-            min-width: 0 !important;
+        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] > div,
+        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] > div > span {{
+            width: 36px !important;
+            min-width: 36px !important;
+            height: 36px !important;
+            min-height: 36px !important;
+            max-height: 36px !important;
             margin: 0 !important;
             padding: 0 !important;
+            gap: 0 !important;
+            overflow: visible !important;
         }}
 
         div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] {{
             background-color: transparent !important;
             border: none !important;
-            min-height: 36px !important;
             display: flex !important;
             align-items: center !important;
             justify-content: flex-start !important;
-            gap: 0 !important;
+        }}
+
+        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] > div > div {{
+            display: flex !important;
+            flex-wrap: wrap !important;
+            gap: 8px !important;
+            width: 100% !important;
         }}
 
         div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzoneInstructions"],
@@ -688,59 +734,55 @@ def inject_styles() -> None:
             display: none !important;
         }}
 
+        /* Target tombol Upload (+ ikon saja, 36x36 Outline Biru, sejajar tombol kirim ↑) */
         div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] button {{
             background-color: var(--cream) !important;
             color: transparent !important;
             border: 1px solid var(--navy) !important;
             border-radius: 8px !important;
+            width: 36px !important;
+            min-width: 36px !important;
+            max-width: 36px !important;
             height: 36px !important;
             min-height: 36px !important;
-            padding: 8px 16px !important;
+            max-height: 36px !important;
+            padding: 0 !important;
             font-size: 0 !important;
-            line-height: 18px !important;
+            line-height: 1 !important;
             box-shadow: none !important;
             outline: none !important;
             position: relative !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            white-space: nowrap !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231B4965' stroke-width='2' stroke-linecap='round' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v10M3 8h10'/%3E%3C/svg%3E") !important;
+            background-repeat: no-repeat !important;
+            background-position: center center !important;
+            background-size: 16px 16px !important;
         }}
 
         div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] button > * {{
             display: none !important;
         }}
 
-        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] button::after {{
-            content: "+  Lampirkan dokumen" !important;
-            color: var(--navy) !important;
-            font-family: "Inter", sans-serif !important;
-            font-size: 13px !important;
-            font-weight: 600 !important;
-            line-height: 18px !important;
-        }}
-
         div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] button:hover {{
             background-color: var(--navy) !important;
             border-color: var(--navy) !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23FAF9F6' stroke-width='2' stroke-linecap='round' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v10M3 8h10'/%3E%3C/svg%3E") !important;
         }}
 
-        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] button:hover::after {{
-            color: var(--cream) !important;
-        }}
-
-        /* Sembunyikan daftar file bawaan file_uploader yang memakan tempat di toolbar */
-        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderFile"],
-        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderPagination"] {{
+        /* Sembunyikan daftar file bawaan di dalam Dropzone agar kartu lampiran bisa tampil rapi di ATAS textarea */
+        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderDropzone"] > div > div {{
             display: none !important;
         }}
 
-        /* Chip dokumen di dalam composer (di atas tombol Lampirkan dokumen, ada tombol × saat hover untuk hapus) */
+        div[class*="st-key-composer_files_row"],
         div[class*="st-key-composer_files_row"] [data-testid="stHorizontalBlock"] {{
+            width: 100% !important;
             display: flex !important;
             flex-wrap: wrap !important;
             justify-content: flex-start !important;
-            gap: 6px !important;
+            gap: 8px !important;
             margin: 0 !important;
             padding: 0 !important;
         }}
@@ -753,26 +795,41 @@ def inject_styles() -> None:
         }}
 
         div[class*="st-key-rm_doc_"] button {{
+            position: relative !important;
+            overflow: visible !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            height: 28px !important;
-            min-height: 28px !important;
-            padding: 0 10px !important;
-            border-radius: 6px !important;
+            gap: 8px !important;
+            height: auto !important;
+            min-height: 0 !important;
+            padding: 8px 12px !important;
+            border-radius: 8px !important;
             border: 1px solid var(--navy) !important;
             background-color: var(--cream) !important;
             color: var(--navy) !important;
             box-shadow: none !important;
             outline: none !important;
-            gap: 0 !important;
+        }}
+
+        div[class*="st-key-rm_doc_"] button::before {{
+            content: "" !important;
+            width: 24px !important;
+            height: 24px !important;
+            flex: 0 0 24px !important;
+            border-radius: 6px !important;
+            background-color: var(--navy) !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%23FAF9F6' viewBox='0 0 16 16'%3E%3Cpath d='M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z'/%3E%3Cpath d='M4.5 12.5A.5.5 0 0 1 5 12h3a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 10h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 8h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5'/%3E%3C/svg%3E") !important;
+            background-repeat: no-repeat !important;
+            background-position: center !important;
+            background-size: 13px 13px !important;
+            display: inline-block !important;
         }}
 
         div[class*="st-key-rm_doc_"] button > div {{
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            height: 100% !important;
             padding: 0 !important;
             margin: 0 !important;
         }}
@@ -781,38 +838,49 @@ def inject_styles() -> None:
             color: var(--navy) !important;
             font-size: 12px !important;
             font-weight: 600 !important;
-            line-height: 1 !important;
+            line-height: 1.2 !important;
             margin: 0 !important;
             padding: 0 !important;
         }}
 
         div[class*="st-key-rm_doc_"] button::after {{
             content: "×" !important;
-            color: var(--navy) !important;
-            font-size: 15px !important;
+            position: absolute !important;
+            top: -7px !important;
+            right: -7px !important;
+            width: 16px !important;
+            height: 16px !important;
+            border-radius: 50% !important;
+            background-color: var(--navy) !important;
+            color: var(--cream) !important;
+            border: 1px solid var(--cream) !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            font-size: 11px !important;
             font-weight: 700 !important;
             line-height: 1 !important;
             opacity: 0 !important;
-            max-width: 0 !important;
-            margin-left: 0 !important;
-            overflow: hidden !important;
-            transition: opacity 150ms ease, max-width 150ms ease, margin-left 150ms ease !important;
+            transform: scale(0.85) !important;
+            transition: opacity 150ms ease, transform 150ms ease !important;
         }}
 
         div[class*="st-key-rm_doc_"] button:hover {{
-            background-color: var(--navy) !important;
+            background-color: var(--cream) !important;
             border-color: var(--navy) !important;
         }}
 
         div[class*="st-key-rm_doc_"] button:hover p {{
-            color: var(--cream) !important;
+            color: var(--navy) !important;
         }}
 
         div[class*="st-key-rm_doc_"] button:hover::after {{
-            color: var(--cream) !important;
             opacity: 1 !important;
-            max-width: 14px !important;
-            margin-left: 6px !important;
+            transform: scale(1) !important;
+        }}
+
+        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderPagination"] {{
+            display: none !important;
         }}
 
         /* Baris chip dokumen terlampir tepat di ujung atas kanan bubble chat user */
@@ -833,26 +901,41 @@ def inject_styles() -> None:
             padding: 0 !important;
         }}
 
+        /* Tombol preview dokumen: style ikon + judul rapi, padding seragam semua sisi */
         div[class*="st-key-doc_chip_"] button {{
             background-color: var(--cream) !important;
             color: var(--navy) !important;
             border: 1px solid var(--navy) !important;
-            border-radius: 6px !important;
-            height: 32px !important;
-            min-height: 32px !important;
-            padding: 0 12px !important;
+            border-radius: 8px !important;
+            height: auto !important;
+            min-height: 0 !important;
+            padding: 10px 12px !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
+            gap: 8px !important;
             box-shadow: none !important;
             outline: none !important;
+        }}
+
+        div[class*="st-key-doc_chip_"] button::before {{
+            content: "" !important;
+            width: 24px !important;
+            height: 24px !important;
+            flex: 0 0 24px !important;
+            border-radius: 6px !important;
+            background-color: var(--navy) !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%23FAF9F6' viewBox='0 0 16 16'%3E%3Cpath d='M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z'/%3E%3Cpath d='M4.5 12.5A.5.5 0 0 1 5 12h3a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 10h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 8h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5'/%3E%3C/svg%3E") !important;
+            background-repeat: no-repeat !important;
+            background-position: center !important;
+            background-size: 13px 13px !important;
+            display: inline-block !important;
         }}
 
         div[class*="st-key-doc_chip_"] button > div {{
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            height: 100% !important;
             padding: 0 !important;
             margin: 0 !important;
         }}
@@ -860,6 +943,11 @@ def inject_styles() -> None:
         div[class*="st-key-doc_chip_"] button:hover {{
             background-color: var(--navy) !important;
             border-color: var(--navy) !important;
+        }}
+
+        div[class*="st-key-doc_chip_"] button:hover::before {{
+            background-color: var(--cream) !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%231B4965' viewBox='0 0 16 16'%3E%3Cpath d='M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z'/%3E%3Cpath d='M4.5 12.5A.5.5 0 0 1 5 12h3a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 10h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 8h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5'/%3E%3C/svg%3E") !important;
         }}
 
         div[class*="st-key-doc_chip_"] button:hover p {{
@@ -870,7 +958,7 @@ def inject_styles() -> None:
             color: var(--navy) !important;
             font-size: 12px !important;
             font-weight: 600 !important;
-            line-height: 1 !important;
+            line-height: 1.2 !important;
             margin: 0 !important;
             padding: 0 !important;
             display: inline-flex !important;
@@ -996,7 +1084,7 @@ def inject_styles() -> None:
         .legalia-user-row {{
             display: flex !important;
             justify-content: flex-end !important;
-            margin: 14px 0 !important;
+            margin: 12px 0 14px 0 !important;
             animation: legaliaFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
         }}
 
@@ -1318,7 +1406,7 @@ def inject_styles() -> None:
             }}
 
             [data-testid="stMainBlockContainer"]:has(.legalia-topbar--bordered) {{
-                padding: 68px 16px 24px 16px !important;
+                padding: 60px 16px 24px 16px !important;
             }}
 
             [data-testid="stMain"]:has(.legalia-welcome) {{
@@ -1397,13 +1485,13 @@ def inject_styles() -> None:
             }}
 
             /* Pastikan tombol Lampirkan & Kirim tetap sejajar 1 baris di mobile */
-            div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:first-child {{
+            div[class*="st-key-composer_shell"] > div > [data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:first-child {{
                 width: auto !important;
                 min-width: 0 !important;
                 flex: 1 1 auto !important;
             }}
 
-            div[class*="st-key-composer_shell"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:last-child {{
+            div[class*="st-key-composer_shell"] > div > [data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:last-child {{
                 width: 36px !important;
                 min-width: 36px !important;
                 flex: 0 0 36px !important;
@@ -1717,10 +1805,11 @@ def render_sidebar() -> None:
         )
 
 
-def _sync_uploaded_documents(uploads: list | None) -> None:
-    """Memproses file yang langsung dipilih dari tombol + Lampirkan dokumen."""
+def _sync_uploaded_documents(uploads: list | None) -> bool:
+    """Memproses file unggahan baru dari tombol + Lampirkan dokumen."""
     if not uploads:
-        return
+        return False
+    added = False
     for uploaded in uploads:
         if uploaded.name in st.session_state["documents"]:
             continue
@@ -1740,8 +1829,10 @@ def _sync_uploaded_documents(uploads: list | None) -> None:
             }
             if uploaded.name not in st.session_state["turn_attachments"]:
                 st.session_state["turn_attachments"].append(uploaded.name)
+            added = True
         except Exception as exc:
             st.error(f"{uploaded.name}: gagal dibaca ({str(exc)[:120]})")
+    return added
 
 
 @st.dialog("Pratinjau Dokumen", width="large")
@@ -1812,7 +1903,9 @@ def render_direct_upload_button(nonce: int) -> None:
         label_visibility="collapsed",
         key=f"direct_uploads_{st.session_state['upload_version']}_{nonce}",
     )
-    _sync_uploaded_documents(uploads)
+    if _sync_uploaded_documents(uploads):
+        st.session_state["upload_version"] += 1
+        st.rerun()
 
 
 def _remove_pending_attachment(doc_name: str) -> None:
@@ -1826,7 +1919,7 @@ def _remove_pending_attachment(doc_name: str) -> None:
 
 
 def render_composer_attachments() -> None:
-    """Menampilkan chip dokumen di atas tombol Lampirkan dokumen dengan tombol × saat hover untuk menghapus."""
+    """Menampilkan kartu dokumen di bagian paling atas composer (di atas textarea) dengan × saat hover."""
     pending: list[str] = st.session_state.get("turn_attachments", [])
     if not pending:
         return
@@ -1834,20 +1927,20 @@ def render_composer_attachments() -> None:
         cols = st.columns(len(pending))
         for idx, name in enumerate(pending):
             with cols[idx]:
-                if st.button(f"📎 {name}", key=f"rm_doc_{idx}_{name}", help="Klik untuk hapus dari lampiran"):
+                if st.button(name, key=f"rm_doc_{idx}_{name}", help="Klik untuk hapus dari lampiran"):
                     _remove_pending_attachment(name)
                     st.rerun()
 
 
 def render_message_attachments(attachments: list[str], msg_idx: int) -> None:
-    """Menampilkan chip dokumen terlampir tepat di atas bubble pengguna dan bisa diklik."""
+    """Menampilkan chip dokumen terlampir tepat di ujung atas kanan bubble pengguna dan bisa diklik."""
     if not attachments:
         return
     with st.container(key=f"doc_row_{msg_idx}"):
         cols = st.columns(len(attachments))
         for idx, name in enumerate(attachments):
             with cols[idx]:
-                if st.button(f"📎 {name}", key=f"doc_chip_{msg_idx}_{idx}_{name}", help="Klik untuk membuka dokumen"):
+                if st.button(name, key=f"doc_chip_{msg_idx}_{idx}_{name}", help="Klik untuk membuka dokumen"):
                     _open_document_dialog(name)
 
 
@@ -1947,6 +2040,7 @@ def render_composer(placeholder: str) -> str | None:
     submitted_text: str | None = None
 
     with st.container(key=f"composer_shell_{nonce}"):
+        render_composer_attachments()
         draft = st.text_area(
             "Pesan",
             value="",
@@ -1955,8 +2049,7 @@ def render_composer(placeholder: str) -> str | None:
             height=54,
             key=f"composer_input_{nonce}",
         )
-        render_composer_attachments()
-        attach_col, send_col = st.columns([0.85, 0.15], vertical_alignment="center")
+        attach_col, send_col = st.columns([0.85, 0.15], vertical_alignment="bottom")
         with attach_col:
             render_direct_upload_button(nonce)
         with send_col:
@@ -2160,12 +2253,40 @@ def main() -> None:
 
     # Langkah 2: di Active Chat yang bersih (tanpa sisa New Chat), tampilkan loading lalu stream kata per kata
     if pending_gen:
+        st.markdown(
+            """
+            <style>
+            [data-testid="stElementContainer"]:has(.legalia-welcome),
+            [data-testid="stElementContainer"]:has(div[class*="st-key-starter_grid"]),
+            [data-testid="stElementContainer"]:has(div[class*="st-key-composer_shell"]),
+            [data-testid="stElementContainer"]:has([data-testid="stTextArea"]),
+            [data-testid="stElementContainer"]:has([data-testid="stFileUploader"]),
+            div[class*="st-key-composer_shell"] {
+                display: none !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
         target_id = pending_gen["conv_id"]
         query = pending_gen["query"]
         is_first_turn = pending_gen["is_first_turn"]
         conv = st.session_state["conversations"][target_id]
         prior_history = conv["messages"][:-1]
-        uploaded_chunks = [c for group in st.session_state["documents"].values() for c in group]
+        last_msg = conv["messages"][-1]
+        turn_att_names = (
+            last_msg.additional_kwargs.get("attachments", [])
+            if hasattr(last_msg, "additional_kwargs")
+            else []
+        )
+        ordered_doc_names = list(turn_att_names) + [
+            n for n in st.session_state["documents"] if n not in turn_att_names
+        ]
+        uploaded_chunks = [
+            c
+            for name in ordered_doc_names
+            for c in st.session_state["documents"].get(name, [])
+        ]
 
         response_slot = st.empty()
         response_slot.markdown(
