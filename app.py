@@ -152,18 +152,18 @@ def inject_styles() -> None:
         /* Jangan redupkan riwayat chat & sidebar yang sedang aktif saat rerun */
         [data-stale="true"] {{
             opacity: 1 !important;
-            transition: opacity 150ms ease !important;
         }}
 
-        /* Hapus HANYA elemen transisi lama (welcome, starter cards, dan composer/upload lama) */
-        [data-stale="true"]:has(.legalia-welcome),
-        [data-stale="true"]:has(div[class*="st-key-starter_grid"]),
-        [data-stale="true"]:has(div[class*="st-key-composer_shell"]),
-        [data-stale="true"]:has([data-testid="stTextArea"]),
-        [data-stale="true"]:has([data-testid="stFileUploader"]),
-        div[class*="st-key-composer_shell"][data-stale="true"],
-        [data-testid="stTextArea"][data-stale="true"],
-        [data-testid="stFileUploader"][data-stale="true"] {{
+        /* Hapus elemen New Chat lama HANYA saat sudah masuk Active Chat (.legalia-topbar--bordered),
+           dan hapus composer lama HANYA saat sedang generate (.legalia-loading) */
+        [data-testid="stMainBlockContainer"]:has(.legalia-topbar--bordered) [data-stale="true"]:has(.legalia-welcome),
+        [data-testid="stMainBlockContainer"]:has(.legalia-topbar--bordered) [data-stale="true"]:has(div[class*="st-key-starter_grid"]),
+        [data-testid="stMainBlockContainer"]:has(.legalia-topbar--bordered) [data-stale="true"]:has(div[class*="st-key-composer_shell"]),
+        [data-testid="stMainBlockContainer"]:has(.legalia-topbar--bordered) [data-stale="true"]:has([data-testid="stTextArea"]),
+        [data-testid="stMainBlockContainer"]:has(.legalia-topbar--bordered) [data-stale="true"]:has([data-testid="stFileUploader"]),
+        [data-testid="stMainBlockContainer"]:has(.legalia-loading) [data-stale="true"]:has(div[class*="st-key-composer_shell"]),
+        [data-testid="stMainBlockContainer"]:has(.legalia-loading) [data-stale="true"]:has([data-testid="stTextArea"]),
+        [data-testid="stMainBlockContainer"]:has(.legalia-loading) [data-stale="true"]:has([data-testid="stFileUploader"]) {{
             display: none !important;
         }}
 
@@ -776,6 +776,13 @@ def inject_styles() -> None:
             display: none !important;
         }}
 
+        div[class*="st-key-composer_shell"] > div > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:first-child:not(:has(button)) {{
+            display: none !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+
         div[class*="st-key-composer_files_row"],
         div[class*="st-key-composer_files_row"] [data-testid="stHorizontalBlock"] {{
             width: 100% !important;
@@ -868,6 +875,8 @@ def inject_styles() -> None:
             transform: scale(1) !important;
         }}
 
+        div[class*="st-key-composer_shell"] [data-testid="stFileUploader"] ul,
+        div[class*="st-key-composer_shell"] [data-testid="stFileUploaderFile"],
         div[class*="st-key-composer_shell"] [data-testid="stFileUploaderPagination"] {{
             display: none !important;
         }}
@@ -1783,6 +1792,9 @@ def _sync_uploaded_documents(uploads: list | None) -> bool:
     added = False
     for uploaded in uploads:
         if uploaded.name in st.session_state["documents"]:
+            if uploaded.name not in st.session_state["turn_attachments"]:
+                st.session_state["turn_attachments"].append(uploaded.name)
+                added = True
             continue
         try:
             raw_bytes = uploaded.read()
@@ -1926,43 +1938,67 @@ def _bind_enter_to_submit() -> None:
                 const expandBtn = doc.querySelector('[data-testid="collapsedControl"] button, [data-testid="stSidebarCollapsedControl"] button');
                 if (expandBtn) expandBtn.click();
             }
-            if (!doc.__legaliaDelegatedBound) {
-                doc.__legaliaDelegatedBound = true;
+            if (doc.__legaliaClickHandler) doc.removeEventListener("click", doc.__legaliaClickHandler, true);
+            if (doc.__legaliaInputHandler) doc.removeEventListener("input", doc.__legaliaInputHandler, true);
+            if (doc.__legaliaKeydownHandler) doc.removeEventListener("keydown", doc.__legaliaKeydownHandler, true);
 
-                doc.addEventListener("click", function(e) {
-                    const menuBtn = e.target.closest("#legalia-mobile-menu-btn");
-                    if (menuBtn) {
-                        const nativeBtn = doc.querySelector('[data-testid="collapsedControl"] button, [data-testid="stSidebarCollapsedControl"] button');
-                        if (nativeBtn) nativeBtn.click();
-                    }
-                }, true);
+            doc.__legaliaClickHandler = function(e) {
+                const menuBtn = e.target && e.target.closest ? e.target.closest("#legalia-mobile-menu-btn") : null;
+                if (menuBtn) {
+                    const nativeBtn = doc.querySelector('[data-testid="collapsedControl"] button, [data-testid="stSidebarCollapsedControl"] button');
+                    if (nativeBtn) nativeBtn.click();
+                }
+            };
 
-                doc.addEventListener("input", function(e) {
-                    const ta = e.target.closest('div[class*="st-key-composer_shell"] textarea');
-                    if (!ta) return;
-                    ta.style.setProperty("height", "24px", "important");
-                    if (ta.scrollHeight > 26) {
-                        const next = Math.min(ta.scrollHeight, 96);
-                        ta.style.setProperty("height", next + "px", "important");
-                    }
-                }, true);
+            doc.__legaliaInputHandler = function(e) {
+                const ta = e.target && e.target.closest ? e.target.closest('div[class*="st-key-composer_shell"] textarea') : null;
+                if (!ta) return;
+                ta.style.setProperty("height", "24px", "important");
+                if (ta.scrollHeight > 26) {
+                    const next = Math.min(ta.scrollHeight, 96);
+                    ta.style.setProperty("height", next + "px", "important");
+                }
+            };
 
-                doc.addEventListener("keydown", function(e) {
-                    const ta = e.target.closest('div[class*="st-key-composer_shell"] textarea');
-                    if (!ta) return;
-                    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        const shell = ta.closest('div[class*="st-key-composer_shell"]');
-                        const sendBtn = shell ? shell.querySelector('div[class*="st-key-send_btn"] button') : null;
-                        if (sendBtn) {
-                            ta.dispatchEvent(new Event("input", { bubbles: true }));
-                            ta.blur();
-                            setTimeout(function() { sendBtn.click(); }, 40);
+            doc.__legaliaKeydownHandler = function(e) {
+                const ta = e.target && e.target.closest ? e.target.closest('div[class*="st-key-composer_shell"] textarea') : null;
+                if (!ta) return;
+                if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.stopImmediatePropagation();
+                    const isMac = /Mac|iPhone|iPad/i.test(navigator.platform || "");
+                    ta.dispatchEvent(new KeyboardEvent("keydown", {
+                        key: "Enter",
+                        code: "Enter",
+                        keyCode: 13,
+                        which: 13,
+                        ctrlKey: !isMac,
+                        metaKey: isMac,
+                        bubbles: true,
+                        cancelable: true
+                    }));
+                    ta.blur();
+                    let tries = 0;
+                    const tryClickSend = function() {
+                        const btns = doc.querySelectorAll('div[class*="st-key-composer_shell"] div[class*="st-key-send_btn"] button:not([disabled])');
+                        const liveBtn = Array.from(btns).reverse().find(function(b) {
+                            return !b.closest('[data-stale="true"]');
+                        });
+                        if (liveBtn) {
+                            liveBtn.click();
+                        } else if (tries < 12) {
+                            tries += 1;
+                            setTimeout(tryClickSend, 50);
                         }
-                    }
-                }, true);
-            }
+                    };
+                    setTimeout(tryClickSend, 80);
+                }
+            };
+
+            doc.addEventListener("click", doc.__legaliaClickHandler, true);
+            doc.addEventListener("input", doc.__legaliaInputHandler, true);
+            doc.addEventListener("keydown", doc.__legaliaKeydownHandler, true);
         })();
         </script>
         """,
@@ -2011,7 +2047,7 @@ def render_composer(placeholder: str) -> str | None:
     submitted_text: str | None = None
 
     with st.container(key=f"composer_shell_{nonce}"):
-        render_composer_attachments()
+        files_slot = st.empty()
         draft = st.text_area(
             "Pesan",
             value="",
@@ -2028,6 +2064,8 @@ def render_composer(placeholder: str) -> str | None:
                 if draft and draft.strip():
                     submitted_text = draft.strip()
                     st.session_state["composer_nonce"] += 1
+        with files_slot.container():
+            render_composer_attachments()
 
     return submitted_text
 
@@ -2066,13 +2104,17 @@ def main() -> None:
     model_name = get_llm_model()
     top_k = get_retriever_top_k()
 
-    loader_slot = st.empty()
-    loader_slot.markdown(
-        '<div class="legalia-page-loader"><div class="legalia-spinner"></div></div>',
-        unsafe_allow_html=True,
-    )
-    corpus_index = _load_corpus_index()
-    loader_slot.empty()
+    if not st.session_state.get("corpus_loaded"):
+        loader_slot = st.empty()
+        loader_slot.markdown(
+            '<div class="legalia-page-loader"><div class="legalia-spinner"></div></div>',
+            unsafe_allow_html=True,
+        )
+        corpus_index = _load_corpus_index()
+        loader_slot.empty()
+        st.session_state["corpus_loaded"] = True
+    else:
+        corpus_index = _load_corpus_index()
 
     render_sidebar()
 
