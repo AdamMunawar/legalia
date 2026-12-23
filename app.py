@@ -1,7 +1,9 @@
 """Antarmuka Streamlit LEGALIA dengan desain duotone (cream #FAF9F6 & biru tua #1B4965)."""
 
 import html
+from io import BytesIO
 import json
+from pathlib import Path
 import time
 import uuid
 
@@ -742,6 +744,62 @@ def inject_styles() -> None:
             margin: -14px auto 18px auto !important;
         }}
 
+        /* Baris chip dokumen terlampir tepat di atas bubble chat user (rata kanan, Outline Biru) */
+        div[class*="st-key-doc_row_"] [data-testid="stHorizontalBlock"] {{
+            display: flex !important;
+            flex-wrap: wrap !important;
+            justify-content: flex-end !important;
+            gap: 8px !important;
+            margin: 14px 0 -8px 0 !important;
+        }}
+
+        div[class*="st-key-doc_row_"] [data-testid="stColumn"] {{
+            flex: 0 0 auto !important;
+            width: auto !important;
+            min-width: 0 !important;
+            padding: 0 !important;
+        }}
+
+        div[class*="st-key-doc_chip_"] button,
+        div[class*="st-key-doc_draft_"] button {{
+            background-color: var(--cream) !important;
+            color: var(--navy) !important;
+            border: 1px solid var(--navy) !important;
+            border-radius: 6px !important;
+            height: 30px !important;
+            min-height: 30px !important;
+            padding: 4px 12px !important;
+            box-shadow: none !important;
+            outline: none !important;
+        }}
+
+        div[class*="st-key-doc_chip_"] button:hover,
+        div[class*="st-key-doc_draft_"] button:hover {{
+            background-color: var(--navy) !important;
+            border-color: var(--navy) !important;
+        }}
+
+        div[class*="st-key-doc_chip_"] button:hover p,
+        div[class*="st-key-doc_draft_"] button:hover p {{
+            color: var(--cream) !important;
+        }}
+
+        div[class*="st-key-doc_chip_"] button p,
+        div[class*="st-key-doc_draft_"] button p {{
+            color: var(--navy) !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            line-height: 16px !important;
+            margin: 0 !important;
+        }}
+
+        [data-testid="stDialog"] div[role="dialog"] {{
+            background-color: var(--cream) !important;
+            color: var(--navy) !important;
+            border: 1px solid var(--navy) !important;
+            border-radius: 12px !important;
+        }}
+
         /* Tombol kirim (36x36 solid biru, arrow-up cream 15px) */
         div[class*="st-key-send_btn"] {{
             display: flex !important;
@@ -1373,6 +1431,8 @@ def _init_session_state() -> None:
     st.session_state.setdefault("conv_order", [])
     st.session_state.setdefault("active_conv_id", None)
     st.session_state.setdefault("documents", {})
+    st.session_state.setdefault("document_files", {})
+    st.session_state.setdefault("turn_attachments", [])
     st.session_state.setdefault("upload_version", 0)
     st.session_state.setdefault("pending_prompt", None)
     st.session_state.setdefault("composer_nonce", 0)
@@ -1550,15 +1610,83 @@ def _sync_uploaded_documents(uploads: list | None) -> None:
         if uploaded.name in st.session_state["documents"]:
             continue
         try:
-            pages = extract_document_pages(uploaded.name, uploaded.read())
+            raw_bytes = uploaded.read()
+            pages = extract_document_pages(uploaded.name, raw_bytes)
             chunks = make_chunks(
                 uploaded.name,
                 pages,
                 "Dokumen kasus / kontrak pengguna",
             )
             st.session_state["documents"][uploaded.name] = chunks
+            st.session_state["document_files"][uploaded.name] = {
+                "bytes": raw_bytes,
+                "mime": getattr(uploaded, "type", None) or "application/octet-stream",
+                "ext": Path(uploaded.name).suffix.lower(),
+            }
+            if uploaded.name not in st.session_state["turn_attachments"]:
+                st.session_state["turn_attachments"].append(uploaded.name)
         except Exception as exc:
             st.error(f"{uploaded.name}: gagal dibaca ({str(exc)[:120]})")
+
+
+@st.dialog("Pratinjau Dokumen", width="large")
+def _open_document_dialog(doc_name: str) -> None:
+    """Membuka dan merender isi dokumen terlampir sesuai formatnya."""
+    file_info = st.session_state.get("document_files", {}).get(doc_name)
+    if not file_info:
+        st.info(f"File **{doc_name}** tidak tersedia di sesi ini.")
+        return
+
+    raw_bytes: bytes = file_info["bytes"]
+    ext: str = file_info["ext"]
+    mime: str = file_info["mime"]
+
+    st.markdown(f"**{doc_name}**")
+    st.download_button(
+        label="Unduh file asli",
+        data=raw_bytes,
+        file_name=doc_name,
+        mime=mime,
+        key=f"dlg_dl_{uuid.uuid4().hex[:6]}",
+    )
+
+    if ext == ".pdf":
+        import pymupdf
+
+        with pymupdf.open(stream=raw_bytes, filetype="pdf") as pdf:
+            total = len(pdf)
+            shown = min(total, 15)
+            st.caption(f"Menampilkan {shown} dari {total} halaman")
+            for idx in range(shown):
+                pix = pdf[idx].get_pixmap(dpi=130)
+                st.image(pix.tobytes("png"), caption=f"Halaman {idx + 1}", use_container_width=True)
+    elif ext == ".docx":
+        import docx
+
+        document = docx.Document(BytesIO(raw_bytes))
+        paragraphs = [p.text.strip() for p in document.paragraphs if p.text.strip()]
+        if paragraphs:
+            st.markdown("\n\n".join(paragraphs))
+        for table in document.tables:
+            rows = [[cell.text.strip() for cell in row.cells] for row in table.rows]
+            if rows:
+                st.table(rows)
+    elif ext == ".csv":
+        import pandas as pd
+
+        df = pd.read_csv(BytesIO(raw_bytes))
+        st.dataframe(df, use_container_width=True)
+    elif ext == ".json":
+        try:
+            st.json(json.loads(raw_bytes.decode("utf-8-sig", errors="replace")))
+        except Exception:
+            st.code(raw_bytes.decode("utf-8-sig", errors="replace"), language="json")
+    elif ext == ".md":
+        st.markdown(raw_bytes.decode("utf-8-sig", errors="replace"))
+    elif ext == ".html":
+        st.code(raw_bytes.decode("utf-8-sig", errors="replace"), language="html")
+    else:
+        st.code(raw_bytes.decode("utf-8-sig", errors="replace"), language="text")
 
 
 def render_direct_upload_button(nonce: int) -> None:
@@ -1573,19 +1701,27 @@ def render_direct_upload_button(nonce: int) -> None:
 
 
 def render_attached_docs_bar() -> None:
-    docs: dict = st.session_state["documents"]
-    if not docs:
+    pending: list[str] = st.session_state.get("turn_attachments", [])
+    if not pending:
         return
-    chips = "".join(
-        f'<span class="legalia-source-chip">{html.escape(name)}</span>'
-        for name in docs.keys()
-    )
-    st.markdown(
-        f'<div class="legalia-attached-bar">'
-        f'<span class="legalia-sources-label">Terlampir:</span>{chips}'
-        f"</div>",
-        unsafe_allow_html=True,
-    )
+    with st.container(key="doc_draft_row"):
+        cols = st.columns(len(pending))
+        for idx, name in enumerate(pending):
+            with cols[idx]:
+                if st.button(f"📎 {name}", key=f"doc_draft_{idx}_{name}", help="Klik untuk membuka dokumen"):
+                    _open_document_dialog(name)
+
+
+def render_message_attachments(attachments: list[str], msg_idx: int) -> None:
+    """Menampilkan chip dokumen terlampir tepat di atas bubble pengguna dan bisa diklik."""
+    if not attachments:
+        return
+    with st.container(key=f"doc_row_{msg_idx}"):
+        cols = st.columns(len(attachments))
+        for idx, name in enumerate(attachments):
+            with cols[idx]:
+                if st.button(f"📎 {name}", key=f"doc_chip_{msg_idx}_{idx}_{name}", help="Klik untuk membuka dokumen"):
+                    _open_document_dialog(name)
 
 
 def _bind_enter_to_submit() -> None:
@@ -1599,49 +1735,43 @@ def _bind_enter_to_submit() -> None:
                 const expandBtn = doc.querySelector('[data-testid="collapsedControl"] button, [data-testid="stSidebarCollapsedControl"] button');
                 if (expandBtn) expandBtn.click();
             }
-            function bindMobileMenu() {
-                const menuBtn = doc.getElementById("legalia-mobile-menu-btn");
-                if (!menuBtn || menuBtn.dataset.bound === "1") return;
-                menuBtn.dataset.bound = "1";
-                menuBtn.addEventListener("click", function() {
-                    const nativeBtn = doc.querySelector('[data-testid="collapsedControl"] button, [data-testid="stSidebarCollapsedControl"] button');
-                    if (nativeBtn) nativeBtn.click();
-                });
-            }
-            bindMobileMenu();
-            setTimeout(bindMobileMenu, 150);
-            setTimeout(bindMobileMenu, 400);
-            function attach() {
-                const ta = doc.querySelector('div[class*="st-key-composer_shell"] textarea');
-                if (!ta || ta.dataset.legaliaEnterBound === "1") return;
-                ta.dataset.legaliaEnterBound = "1";
+            if (!doc.__legaliaDelegatedBound) {
+                doc.__legaliaDelegatedBound = true;
 
-                function resize() {
+                doc.addEventListener("click", function(e) {
+                    const menuBtn = e.target.closest("#legalia-mobile-menu-btn");
+                    if (menuBtn) {
+                        const nativeBtn = doc.querySelector('[data-testid="collapsedControl"] button, [data-testid="stSidebarCollapsedControl"] button');
+                        if (nativeBtn) nativeBtn.click();
+                    }
+                }, true);
+
+                doc.addEventListener("input", function(e) {
+                    const ta = e.target.closest('div[class*="st-key-composer_shell"] textarea');
+                    if (!ta) return;
                     ta.style.setProperty("height", "24px", "important");
                     if (ta.scrollHeight > 26) {
                         const next = Math.min(ta.scrollHeight, 96);
                         ta.style.setProperty("height", next + "px", "important");
                     }
-                }
+                }, true);
 
-                resize();
-                ta.addEventListener("input", resize);
-                ta.addEventListener("keydown", function(e) {
+                doc.addEventListener("keydown", function(e) {
+                    const ta = e.target.closest('div[class*="st-key-composer_shell"] textarea');
+                    if (!ta) return;
                     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
                         e.preventDefault();
+                        e.stopPropagation();
                         const shell = ta.closest('div[class*="st-key-composer_shell"]');
                         const sendBtn = shell ? shell.querySelector('div[class*="st-key-send_btn"] button') : null;
                         if (sendBtn) {
                             ta.dispatchEvent(new Event("input", { bubbles: true }));
                             ta.blur();
-                            setTimeout(function() { sendBtn.click(); }, 30);
+                            setTimeout(function() { sendBtn.click(); }, 40);
                         }
                     }
-                });
+                }, true);
             }
-            attach();
-            setTimeout(attach, 150);
-            setTimeout(attach, 400);
         })();
         </script>
         """,
@@ -1815,14 +1945,19 @@ def main() -> None:
             unsafe_allow_html=True,
         )
         assistant_idx = 0
+        user_idx = 0
         for msg in history:
             if isinstance(msg, HumanMessage):
+                msg_attachments = msg.additional_kwargs.get("attachments", []) if hasattr(msg, "additional_kwargs") else []
+                if msg_attachments:
+                    render_message_attachments(msg_attachments, msg_idx=user_idx)
                 st.markdown(
                     '<div class="legalia-user-row">'
                     f'<div class="legalia-user-bubble">{html.escape(str(msg.content))}</div>'
                     "</div>",
                     unsafe_allow_html=True,
                 )
+                user_idx += 1
             else:
                 st.markdown(
                     '<div class="legalia-ai-head">'
@@ -1881,7 +2016,14 @@ def main() -> None:
             st.session_state["active_conv_id"] = active_id
 
         conv = st.session_state["conversations"][active_id]
-        conv["messages"].append(HumanMessage(content=user_prompt))
+        attached_for_turn = list(st.session_state.get("turn_attachments", []))
+        st.session_state["turn_attachments"] = []
+        conv["messages"].append(
+            HumanMessage(
+                content=user_prompt,
+                additional_kwargs={"attachments": attached_for_turn} if attached_for_turn else {},
+            )
+        )
         st.session_state["pending_generation"] = {
             "conv_id": active_id,
             "query": user_prompt,
