@@ -800,10 +800,9 @@ def inject_styles() -> None:
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            gap: 8px !important;
             height: auto !important;
             min-height: 0 !important;
-            padding: 8px 12px !important;
+            padding: 8px 14px !important;
             border-radius: 8px !important;
             border: 1px solid var(--navy) !important;
             background-color: var(--cream) !important;
@@ -812,35 +811,25 @@ def inject_styles() -> None:
             outline: none !important;
         }}
 
-        div[class*="st-key-rm_doc_"] button::before {{
-            content: "" !important;
-            width: 24px !important;
-            height: 24px !important;
-            flex: 0 0 24px !important;
-            border-radius: 6px !important;
-            background-color: var(--navy) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%23FAF9F6' viewBox='0 0 16 16'%3E%3Cpath d='M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z'/%3E%3Cpath d='M4.5 12.5A.5.5 0 0 1 5 12h3a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 10h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 8h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5'/%3E%3C/svg%3E") !important;
-            background-repeat: no-repeat !important;
-            background-position: center !important;
-            background-size: 13px 13px !important;
-            display: inline-block !important;
-        }}
-
-        div[class*="st-key-rm_doc_"] button > div {{
+        div[class*="st-key-rm_doc_"] button > div,
+        div[class*="st-key-rm_doc_"] button [data-testid="stMarkdownContainer"] {{
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
             padding: 0 !important;
             margin: 0 !important;
+            line-height: 1 !important;
         }}
 
         div[class*="st-key-rm_doc_"] button p {{
             color: var(--navy) !important;
-            font-size: 12px !important;
-            font-weight: 600 !important;
-            line-height: 1.2 !important;
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            line-height: 1 !important;
             margin: 0 !important;
             padding: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
         }}
 
         div[class*="st-key-rm_doc_"] button::after {{
@@ -901,7 +890,7 @@ def inject_styles() -> None:
             padding: 0 !important;
         }}
 
-        /* Tombol preview dokumen: style ikon + judul rapi, padding seragam semua sisi */
+        /* Tombol preview dokumen: chip polos tanpa ikon, border navy, teks di tengah */
         div[class*="st-key-doc_chip_"] button {{
             background-color: var(--cream) !important;
             color: var(--navy) !important;
@@ -909,45 +898,27 @@ def inject_styles() -> None:
             border-radius: 8px !important;
             height: auto !important;
             min-height: 0 !important;
-            padding: 10px 12px !important;
+            padding: 8px 14px !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            gap: 8px !important;
             box-shadow: none !important;
             outline: none !important;
         }}
 
-        div[class*="st-key-doc_chip_"] button::before {{
-            content: "" !important;
-            width: 24px !important;
-            height: 24px !important;
-            flex: 0 0 24px !important;
-            border-radius: 6px !important;
-            background-color: var(--navy) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%23FAF9F6' viewBox='0 0 16 16'%3E%3Cpath d='M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z'/%3E%3Cpath d='M4.5 12.5A.5.5 0 0 1 5 12h3a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 10h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 8h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5'/%3E%3C/svg%3E") !important;
-            background-repeat: no-repeat !important;
-            background-position: center !important;
-            background-size: 13px 13px !important;
-            display: inline-block !important;
-        }}
-
-        div[class*="st-key-doc_chip_"] button > div {{
+        div[class*="st-key-doc_chip_"] button > div,
+        div[class*="st-key-doc_chip_"] button [data-testid="stMarkdownContainer"] {{
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
             padding: 0 !important;
             margin: 0 !important;
+            line-height: 1 !important;
         }}
 
         div[class*="st-key-doc_chip_"] button:hover {{
             background-color: var(--navy) !important;
             border-color: var(--navy) !important;
-        }}
-
-        div[class*="st-key-doc_chip_"] button:hover::before {{
-            background-color: var(--cream) !important;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%231B4965' viewBox='0 0 16 16'%3E%3Cpath d='M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z'/%3E%3Cpath d='M4.5 12.5A.5.5 0 0 1 5 12h3a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 10h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5m0-2A.5.5 0 0 1 5 8h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5'/%3E%3C/svg%3E") !important;
         }}
 
         div[class*="st-key-doc_chip_"] button:hover p {{
@@ -956,9 +927,9 @@ def inject_styles() -> None:
 
         div[class*="st-key-doc_chip_"] button p {{
             color: var(--navy) !important;
-            font-size: 12px !important;
-            font-weight: 600 !important;
-            line-height: 1.2 !important;
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            line-height: 1 !important;
             margin: 0 !important;
             padding: 0 !important;
             display: inline-flex !important;
