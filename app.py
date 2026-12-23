@@ -139,6 +139,35 @@ def inject_styles() -> None:
             }}
         }}
 
+        @keyframes legaliaSpin {{
+            to {{ transform: rotate(360deg); }}
+        }}
+
+        [data-testid="stStatusWidget"] {{
+            display: none !important;
+        }}
+
+        /* Full-page plain loader: bg cream polos + spinner berputar di tengah layar */
+        .legalia-page-loader {{
+            position: fixed !important;
+            inset: 0 !important;
+            background-color: var(--cream) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            z-index: 9999 !important;
+            animation: legaliaFadeIn 150ms ease 120ms both !important;
+        }}
+
+        .legalia-spinner {{
+            width: 34px !important;
+            height: 34px !important;
+            border: 3px solid rgba(27, 73, 101, 0.2) !important;
+            border-top-color: var(--navy) !important;
+            border-radius: 50% !important;
+            animation: legaliaSpin 0.75s linear infinite !important;
+        }}
+
         button,
         button p,
         button strong,
@@ -1323,7 +1352,7 @@ def inject_styles() -> None:
     )
 
 
-@st.cache_resource(show_spinner="Menyiapkan basis pengetahuan...")
+@st.cache_resource(show_spinner=False)
 def get_cached_lexical_index(signatures: tuple[tuple[str, int, int], ...]) -> LexicalIndex | None:
     if not signatures:
         return None
@@ -1331,7 +1360,7 @@ def get_cached_lexical_index(signatures: tuple[tuple[str, int, int], ...]) -> Le
     return LexicalIndex(chunks)
 
 
-@st.cache_resource(show_spinner="Menyiapkan basis pengetahuan...")
+@st.cache_resource(show_spinner=False)
 def get_cached_bundle_index(signature: tuple[tuple[str, int, int], ...]) -> LexicalIndex | None:
     if not signature:
         return None
@@ -1715,7 +1744,14 @@ def main() -> None:
     api_key = get_gemini_api_key()
     model_name = get_llm_model()
     top_k = get_retriever_top_k()
+
+    loader_slot = st.empty()
+    loader_slot.markdown(
+        '<div class="legalia-page-loader"><div class="legalia-spinner"></div></div>',
+        unsafe_allow_html=True,
+    )
     corpus_index = _load_corpus_index()
+    loader_slot.empty()
 
     render_sidebar()
 
