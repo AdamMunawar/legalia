@@ -2,7 +2,7 @@
 
 **LEGALIA** adalah asisten bantuan hukum awal berbasis AI untuk pelaku UMKM, startup, perusahaan (PT/CV), freelancer, dan lembaga bantuan hukum di Indonesia. Proyek ini dikembangkan untuk UAS Mata Kuliah **Sains Data** oleh Kelompok LEGALIA.
 
-Dokumentasi rancangan:
+- **Demo Aplikasi**: https://legalia.streamlit.app/
 - [PRD.md](PRD.md) — *Product Requirements Document*
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Rancangan Arsitektur & *Tech Stack*
 
