@@ -735,17 +735,90 @@ def inject_styles() -> None:
             display: none !important;
         }}
 
-        .legalia-attached-bar {{
+        /* Chip dokumen di dalam composer (di atas tombol Lampirkan dokumen, ada tombol × saat hover untuk hapus) */
+        div[class*="st-key-composer_files_row"] [data-testid="stHorizontalBlock"] {{
             display: flex !important;
             flex-wrap: wrap !important;
-            align-items: center !important;
-            gap: 8px !important;
-            max-width: 720px !important;
-            margin: -14px auto 18px auto !important;
+            justify-content: flex-start !important;
+            gap: 6px !important;
+            margin: 0 !important;
+            padding: 0 !important;
         }}
 
-        /* Baris chip dokumen terlampir tepat di atas bubble chat user (rata kanan, Outline Biru) */
+        div[class*="st-key-composer_files_row"] [data-testid="stColumn"] {{
+            flex: 0 0 auto !important;
+            width: auto !important;
+            min-width: 0 !important;
+            padding: 0 !important;
+        }}
+
+        div[class*="st-key-rm_doc_"] button {{
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            height: 28px !important;
+            min-height: 28px !important;
+            padding: 0 10px !important;
+            border-radius: 6px !important;
+            border: 1px solid var(--navy) !important;
+            background-color: var(--cream) !important;
+            color: var(--navy) !important;
+            box-shadow: none !important;
+            outline: none !important;
+            gap: 0 !important;
+        }}
+
+        div[class*="st-key-rm_doc_"] button > div {{
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            height: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }}
+
+        div[class*="st-key-rm_doc_"] button p {{
+            color: var(--navy) !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            line-height: 1 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+
+        div[class*="st-key-rm_doc_"] button::after {{
+            content: "×" !important;
+            color: var(--navy) !important;
+            font-size: 15px !important;
+            font-weight: 700 !important;
+            line-height: 1 !important;
+            opacity: 0 !important;
+            max-width: 0 !important;
+            margin-left: 0 !important;
+            overflow: hidden !important;
+            transition: opacity 150ms ease, max-width 150ms ease, margin-left 150ms ease !important;
+        }}
+
+        div[class*="st-key-rm_doc_"] button:hover {{
+            background-color: var(--navy) !important;
+            border-color: var(--navy) !important;
+        }}
+
+        div[class*="st-key-rm_doc_"] button:hover p {{
+            color: var(--cream) !important;
+        }}
+
+        div[class*="st-key-rm_doc_"] button:hover::after {{
+            color: var(--cream) !important;
+            opacity: 1 !important;
+            max-width: 14px !important;
+            margin-left: 6px !important;
+        }}
+
+        /* Baris chip dokumen terlampir tepat di ujung atas kanan bubble chat user */
+        div[class*="st-key-doc_row_"],
         div[class*="st-key-doc_row_"] [data-testid="stHorizontalBlock"] {{
+            width: 100% !important;
             display: flex !important;
             flex-wrap: wrap !important;
             justify-content: flex-end !important;
@@ -760,37 +833,48 @@ def inject_styles() -> None:
             padding: 0 !important;
         }}
 
-        div[class*="st-key-doc_chip_"] button,
-        div[class*="st-key-doc_draft_"] button {{
+        div[class*="st-key-doc_chip_"] button {{
             background-color: var(--cream) !important;
             color: var(--navy) !important;
             border: 1px solid var(--navy) !important;
             border-radius: 6px !important;
-            height: 30px !important;
-            min-height: 30px !important;
-            padding: 4px 12px !important;
+            height: 32px !important;
+            min-height: 32px !important;
+            padding: 0 12px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
             box-shadow: none !important;
             outline: none !important;
         }}
 
-        div[class*="st-key-doc_chip_"] button:hover,
-        div[class*="st-key-doc_draft_"] button:hover {{
+        div[class*="st-key-doc_chip_"] button > div {{
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            height: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }}
+
+        div[class*="st-key-doc_chip_"] button:hover {{
             background-color: var(--navy) !important;
             border-color: var(--navy) !important;
         }}
 
-        div[class*="st-key-doc_chip_"] button:hover p,
-        div[class*="st-key-doc_draft_"] button:hover p {{
+        div[class*="st-key-doc_chip_"] button:hover p {{
             color: var(--cream) !important;
         }}
 
-        div[class*="st-key-doc_chip_"] button p,
-        div[class*="st-key-doc_draft_"] button p {{
+        div[class*="st-key-doc_chip_"] button p {{
             color: var(--navy) !important;
             font-size: 12px !important;
             font-weight: 600 !important;
-            line-height: 16px !important;
+            line-height: 1 !important;
             margin: 0 !important;
+            padding: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
         }}
 
         [data-testid="stDialog"] div[role="dialog"] {{
@@ -1169,32 +1253,63 @@ def inject_styles() -> None:
         }}
 
         @media (max-width: 768px) {{
-            /* Pastikan stHeader aktif (transparan, tinggi 0) agar tombol native tetap ada di DOM */
+            /* Pakai tombol expand sidebar native Streamlit langsung di kiri atas (tanpa border) */
             [data-testid="stHeader"] {{
                 display: block !important;
                 background: transparent !important;
-                height: 0 !important;
-                min-height: 0 !important;
-                overflow: visible !important;
-                z-index: 101 !important;
+                height: 56px !important;
+                min-height: 56px !important;
+                pointer-events: none !important;
+                z-index: 106 !important;
             }}
 
-            /* Navbar mobile: tampil di New Chat (tanpa border) & Active Chat (dengan border) */
-            .legalia-mobile-menu-btn {{
-                display: inline-flex !important;
-                align-items: center !important;
-                justify-content: center !important;
+            [data-testid="stHeader"] [data-testid="stSidebarCollapsedControl"],
+            [data-testid="stHeader"] [data-testid="collapsedControl"],
+            [data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
+            [data-testid="stSidebarCollapsedControl"],
+            [data-testid="collapsedControl"] {{
+                display: flex !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                pointer-events: auto !important;
                 position: fixed !important;
                 top: 10px !important;
                 left: 16px !important;
-                width: 36px !important;
-                height: 36px !important;
-                padding: 0 !important;
-                margin: 0 !important;
+                z-index: 107 !important;
                 background: transparent !important;
                 border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }}
+
+            [data-testid="stSidebarCollapsedControl"] button,
+            [data-testid="collapsedControl"] button,
+            [data-testid="stExpandSidebarButton"] {{
+                width: 36px !important;
+                height: 36px !important;
+                min-width: 36px !important;
+                min-height: 36px !important;
+                padding: 0 !important;
+                background-color: transparent !important;
+                background-image: url("{LIST_ICON_DATA_URI}") !important;
+                background-repeat: no-repeat !important;
+                background-position: center !important;
+                background-size: 20px 20px !important;
+                border: none !important;
+                box-shadow: none !important;
+                outline: none !important;
                 cursor: pointer !important;
-                z-index: 105 !important;
+                pointer-events: auto !important;
+            }}
+
+            [data-testid="stSidebarCollapsedControl"] button svg,
+            [data-testid="collapsedControl"] button svg,
+            [data-testid="stExpandSidebarButton"] svg {{
+                display: none !important;
+            }}
+
+            .legalia-mobile-menu-btn {{
+                display: none !important;
             }}
 
             .block-container,
@@ -1700,16 +1815,28 @@ def render_direct_upload_button(nonce: int) -> None:
     _sync_uploaded_documents(uploads)
 
 
-def render_attached_docs_bar() -> None:
+def _remove_pending_attachment(doc_name: str) -> None:
+    """Menghapus dokumen dari lampiran pesan yang sedang disusun."""
+    st.session_state["turn_attachments"] = [
+        n for n in st.session_state.get("turn_attachments", []) if n != doc_name
+    ]
+    st.session_state.get("documents", {}).pop(doc_name, None)
+    st.session_state.get("document_files", {}).pop(doc_name, None)
+    st.session_state["upload_version"] += 1
+
+
+def render_composer_attachments() -> None:
+    """Menampilkan chip dokumen di atas tombol Lampirkan dokumen dengan tombol × saat hover untuk menghapus."""
     pending: list[str] = st.session_state.get("turn_attachments", [])
     if not pending:
         return
-    with st.container(key="doc_draft_row"):
+    with st.container(key="composer_files_row"):
         cols = st.columns(len(pending))
         for idx, name in enumerate(pending):
             with cols[idx]:
-                if st.button(f"📎 {name}", key=f"doc_draft_{idx}_{name}", help="Klik untuk membuka dokumen"):
-                    _open_document_dialog(name)
+                if st.button(f"📎 {name}", key=f"rm_doc_{idx}_{name}", help="Klik untuk hapus dari lampiran"):
+                    _remove_pending_attachment(name)
+                    st.rerun()
 
 
 def render_message_attachments(attachments: list[str], msg_idx: int) -> None:
@@ -1828,6 +1955,7 @@ def render_composer(placeholder: str) -> str | None:
             height=54,
             key=f"composer_input_{nonce}",
         )
+        render_composer_attachments()
         attach_col, send_col = st.columns([0.85, 0.15], vertical_alignment="center")
         with attach_col:
             render_direct_upload_button(nonce)
@@ -1837,7 +1965,6 @@ def render_composer(placeholder: str) -> str | None:
                     submitted_text = draft.strip()
                     st.session_state["composer_nonce"] += 1
 
-    render_attached_docs_bar()
     return submitted_text
 
 
